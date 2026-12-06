@@ -21,6 +21,7 @@ the lesson.
 | [Discrete distributions: PMF and CDF](https://codey-m.github.io/prob_stats/widgets/widget-discrete-dist.html) | Unit 1, Lec. 1: PMFs and expectation |  |
 | [Which distribution fits the count?](https://codey-m.github.io/prob_stats/widgets/unit-summary-which-distribution-fits-the-count.html) | Unit 1, Lec. 2: Variance and conditioning | Unit 1 synthesis: which distribution fits the count? |
 | [Normal probabilities](https://codey-m.github.io/prob_stats/widgets/widget-normal-probability.html) | Unit 2, Lec. 3: Probability density functions | Standard normal probability lookup |
+| [Why are more cookies late?](https://codey-m.github.io/prob_stats/widgets/unit-summary-why-are-more-cookies-late.html) | Unit 2, Lec. 4: Conditioning on an event | Unit 2 synthesis: why are more cookies late? |
 | [6.3710x — Glossary](https://codey-m.github.io/prob_stats/widgets/glossary-module2.html) | Glossary tab | Module 2 Glossary |
 
 ## 6.3710.3x Probability & SDA: Multivariate Statistics & Bayesian Inference
@@ -38,6 +39,7 @@ the lesson.
 | Widget | Where | What it shows |
 | --- | --- | --- |
 | [Tipping Point](https://codey-m.github.io/prob_stats/widgets/widget-clt.html) | Unit 1, Lec. 2: The central limit theorem | The Central Limit Theorem |
+| [Firefly Field Guide](https://codey-m.github.io/prob_stats/widgets/widget-firefly-field-guide.html) | Unit 2 overview | Firefly Field Guide, photograph a firefly swarm from two places |
 | [6.3710x — Glossary](https://codey-m.github.io/prob_stats/widgets/glossary-module4.html) | Glossary tab | Module 4 Glossary |
 
 ## 6.3710.5x Probability & SDA: Hypothesis Testing & Machine Learning Model Validation
