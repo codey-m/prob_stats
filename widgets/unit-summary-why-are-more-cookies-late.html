@@ -8,18 +8,21 @@
 <script>window.COOKIE_LIB = "https://lib.invalid/three-r186/";</script>
 <style>
 /* House synthesis style, shared with the garden-pots and penalty-kick pages and the CV/NLP and
-   Deep Learning unit summaries. Late orders are always MIT red with a filled shape; on-time orders
-   are grey outlines. Orange is kept for the cut plane in step 5 (aid-scene --aid-probe). */
+   Deep Learning unit summaries, in a bakery palette taken from Sabrina's storyboard banner (cream,
+   bear brown, muted blue, caramel). Every order is a chocolate-chip cookie; a late one is a pale sugar
+   cookie with rainbow sprinkles, bitten, so shape and lightness carry "late" as well as colour (WP-11). Orange is kept for the cut. */
 :root {
-  --ink: #1d292b; --muted: #5a676a; --line: #cfd7d5; --paper: #f7f8f5; --panel: #ffffff;
+  --ink: #1d292b; --muted: #5f5a52; --line: #ddd3c5; --paper: #f7f1e8; --panel: #ffffff;
   --a: #a31f34; --bad: #7d2a33;
   --win: #2ead4a; --win-ink: #1b6e2f; --win-bg: #e4f5e8;
   --miss: #2f6fdb; --miss-ink: #1f4fa8; --miss-bg: #e6eefc;
   --hl: #8a5f00;
-  --late: #a31f34; --ontime: #9aa5a3; --rug: #3d4a4d;
+  --late: #2f6aa3; --ontime: #9aa5a3; --rug: #4a3c33;
+  --cookie: #c98a4b; --rim: #5a3418; --chip: #3b2312; --sugar: #f8ecd4; --sugar-rim: #8a6a3e; --frost: #e3eef7; --spr-p: #e4508a; --spr-y: #f0b400;
+  --dough: #ecd3a4; --dough2: #dcab6a; --crust: #7a4a22;
   color-scheme: light;
 }
-[data-tone="read"] { --tone: #1f5f8b; --wash: #e6f0f7; }
+[data-tone="read"] { --tone: #9c3d2e; --wash: #f7e9e5; } /* oven brick: blue now means late */
 [data-tone="average"] { --tone: #7a4a1f; --wash: #f5ece2; }
 [data-tone="condition"] { --tone: #684a8f; --wash: #f0ebf7; }
 [data-tone="pair"] { --tone: #006b68; --wash: #e4f3f1; }
@@ -204,8 +207,11 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
 .tk-month { display: grid; gap: 3px; }
 .tk-row { display: flex; gap: 18px; flex-wrap: wrap; }
 .tk-grid { display: block; }
-.tk-late { fill: var(--late); }
-.tk-on { fill: none; stroke: var(--ontime); stroke-width: 1; }
+.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ck-body { fill: var(--cookie); stroke: var(--rim); stroke-width: 1.6; }
+.ck-body.sugar { fill: var(--sugar); stroke: var(--sugar-rim); } /* a late order: a pale sugar cookie, bitten */
+.ck-spr.b { fill: var(--late); } .ck-spr.p { fill: var(--spr-p); } .ck-spr.y { fill: var(--spr-y); } /* rainbow sprinkles: a sugar cookie, never a chip one */
+.ck-chip { fill: var(--chip); }
 .placeholder { color: var(--muted); font-style: italic; }
 .fcap { font: 14px/1.3 Arial, sans-serif; color: var(--muted); }
 @media (max-width: 480px) { .step { font-size: 12px; letter-spacing: -0.01em; } }
@@ -221,7 +227,7 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
 .sc-lab { font: 14px Arial, sans-serif; fill: var(--ink); font-variant-numeric: tabular-nums; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
 .sc-lab.late { fill: var(--late); font-weight: 700; }
 .sc-cap { font: 14px Arial, sans-serif; fill: var(--muted); font-variant-numeric: tabular-nums; }
-.b-y.late { fill: #f6dfe3; stroke: var(--late); stroke-dasharray: 4 3; }
+.b-y.late { fill: var(--frost); stroke: var(--late); stroke-dasharray: 4 3; }
 /* Tear and fly: copies of each ticket's kitchen half travel to the rug, then the real ticks show. */
 .flight { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 5; }
 .flight .half { position: absolute; transform-origin: 0 0; background: var(--rug); opacity: 1; }
@@ -277,7 +283,7 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
 .scene-step .legend { margin: 0 0 4px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
 .chip { min-height: 40px; padding: 6px 12px; border: 1px solid #8a9694; border-radius: 20px; background: #fff; color: var(--ink); font-size: 14px; }
-.chip[aria-pressed="true"] { border: 2px solid #8a5f00; background: #fbf1dc; font-weight: 700; }
+.chip[aria-pressed="true"] { border: 2px solid #0f5c55; background: #e2f2ef; font-weight: 700; }
 .fline { margin: 0 0 8px; font-size: 15px; }
 .c-tick.sm { font-size: 13px; }
 .c-grid { stroke: #e1e6e4; stroke-width: 1; }
@@ -287,41 +293,81 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
 .act-row .prompt.beat { border-left: 4px solid var(--tone); padding: 2px 0 2px 12px; transition: opacity 300ms; }
 .act-row .prompt.beat.moving { opacity: 0.45; }
 .m-title { font: 700 14px Arial, sans-serif; fill: var(--ink); }
-.m-frame { fill: none; stroke: #7d898b; stroke-width: 1.5; }
-.m-block.d400 { fill: #9fd0cb; }
-.m-block.d200 { fill: #2f8a84; }
+.m-frame { fill: none; stroke: #8a7a68; stroke-width: 1.5; }
+.m-block { stroke: var(--crust); stroke-width: 1.5; }
+.m-block.d400 { fill: var(--dough); }
+.m-block.d200 { fill: var(--dough2); }
 .m-rug line, .m-strip line { stroke: var(--rug); stroke-width: 1; opacity: 0.5; }
-.m-dot { fill: var(--rug); }
-.show-late .m-dot.is-late { fill: var(--late); }
-.m-region { fill: #c98a1a; fill-opacity: 0.35; stroke: #8a5f00; stroke-width: 2; }
+.m-half { fill: var(--rug); }
+.m-region { fill: none; stroke: #3a444a; stroke-width: 3; } /* a steel cookie cutter: no tint on the dough */
+.m-region-in { fill: none; stroke: #fff; stroke-opacity: 0.85; stroke-width: 1; }
 .m-cut { stroke: #b0532a; stroke-width: 2; stroke-dasharray: 5 4; }
 .m-section { stroke: #d9825a; stroke-width: 7; stroke-linecap: butt; }
-.m-hatch { stroke: var(--late); stroke-width: 2.5; }
-.m-late { fill: url(#hatch2); stroke: var(--late); stroke-width: 2; }
-.m-cover { fill: #f3f5f4; }
+.m-wire { fill: none; stroke: #6f7a80; stroke-width: 0.9; }
+.m-late { fill: url(#rack2); stroke: var(--late); stroke-width: 2; }
+.m-cover { fill: #faf7f2; }
+.m-sweep { stroke: var(--tone); stroke-width: 3; stroke-linecap: round; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .legend .li { white-space: nowrap; }
 .legend .sw { display: inline-block; width: 14px; height: 14px; border: 1px solid #7d898b; vertical-align: -2px; }
-.sw.s400 { background: #9fd0cb; } .sw.s200 { background: #2f8a84; } .sw.s0 { background: #fbfcfa; }
-.sw.slate { background: repeating-linear-gradient(45deg, #a31f34 0 2px, #f6dfe3 2px 6px); border-color: var(--late); }
+.sw.s400 { background: var(--dough); border-color: var(--crust); } .sw.s200 { background: var(--dough2); border-color: var(--crust); } .sw.s0 { background: #fbfcfa; }
+.sw.slate { background: linear-gradient(90deg, transparent 6px, #6f7a80 6px 7px, transparent 7px), linear-gradient(0deg, transparent 6px, #6f7a80 6px 7px, transparent 7px), var(--paper); border-color: var(--late); } /* the cooling rack */
 .predict { margin-top: 12px; }
 .results { width: 100%; margin: 10px 0 0; border-collapse: collapse; font: 14px Arial, sans-serif; font-variant-numeric: tabular-nums; }
 .results th, .results td { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: right; }
 .results th[scope="row"], .results thead th:first-child { text-align: left; font-weight: 400; }
+
+/* The bears (Phase C): Sabrina Queipo's banner, the shift card, tab glyphs, axis icons and the owner at the close. */
+.step b { display: inline-flex; align-items: center; gap: 3px; }
+.step .ti { width: 14px; height: 14px; color: var(--tone); flex: none; }
+.banner { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; max-width: 34em; box-sizing: border-box; padding: 6px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+.banner .b-chef { width: 34px; height: 40px; }
+.banner .b-name { margin: 0; display: grid; line-height: 1.15; }
+.banner .b-name b { font: 700 18px Georgia, "Times New Roman", serif; color: var(--rim); }
+.banner .b-name small { font-size: 13px; color: var(--muted); }
+.banner .b-road { position: relative; height: 26px; border-bottom: 2px dashed #b9ad9c; overflow: hidden; }
+.banner .b-van { position: absolute; right: 4px; bottom: 1px; width: 44px; height: 23px; }
+.playing .banner .b-van { animation: drive 1.6s ease-out both; }
+@keyframes drive { from { transform: translateX(-160px); } to { transform: none; } }
+.instant .banner .b-van { animation: none; }
+@media (prefers-reduced-motion: reduce) { .banner .b-van { animation: none !important; } }
+@media (max-width: 480px) { .banner .b-name small { display: none; } .banner { gap: 8px; } }
+.intro .ln .shift { width: 2.1em; height: 1.14em; vertical-align: -0.2em; margin-right: 0.3em; }
+.c-icon { pointer-events: none; }
+.owner { display: none; }
+/* The owner bear takes no height: it sits in the space the closing text leaves under the left column. */
+@media (min-width: 820px) { #frame-5 .act-row { position: relative; }
+  #frame-5:has(#f5-changed:not([hidden])) .owner { display: block; position: absolute; left: 0; bottom: 0; width: 38px; height: 40px; } }
+
+/* Step 4's region choices are the figure's own control row, under the two views and above the captions. The row keeps
+   its height while the chips wait for the pairing, so the figure doesn't jump. */
+.fig-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; min-height: 42px; padding: 4px 8px; background: #fff; border-top: 1px solid var(--line); }
+.fig-bar .fb-lab { color: var(--muted); font: italic 14px Georgia, serif; }
+.fig-bar .chips { margin: 0; justify-content: center; }
+.fig-bar .chip { min-height: 32px; padding: 4px 12px; font-size: 13px; }
+.fig-bar .chips[hidden] { display: flex; visibility: hidden; }
+.fig-bar:has(.chips[hidden]) .fb-lab { visibility: hidden; }
+@media (max-width: 559px) { .fig-bar .fb-lab { display: none; } }
 </style>
 </head>
 <body>
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    
+    <symbol id="ckl" viewBox="-10 -10 20 20"><path d="M8.7 -2.3A9 9 0 1 1 2.3 -8.7A5 5 0 0 0 8.7 -2.3Z" class="ck-body sugar"/><rect x="-2.3" y="-1" width="4.6" height="2" rx="1" transform="translate(-3.2 -2.6) rotate(-29)" class="ck-spr b"/><rect x="-2.3" y="-1" width="4.6" height="2" rx="1" transform="translate(-0.6 4) rotate(23)" class="ck-spr p"/><rect x="-2.3" y="-1" width="4.6" height="2" rx="1" transform="translate(-4.8 2.6) rotate(69)" class="ck-spr y"/><rect x="-2.3" y="-1" width="4.6" height="2" rx="1" transform="translate(3.2 2.7) rotate(-57)" class="ck-spr b"/><rect x="-2.3" y="-1" width="4.6" height="2" rx="1" transform="translate(0.8 -5) rotate(52)" class="ck-spr y"/><rect x="-2.3" y="-1" width="4.6" height="2" rx="1" transform="translate(-5.6 -0.6) rotate(6)" class="ck-spr p"/></symbol>
+  </defs>
+</svg>
 <main id="app">
   <p class="eyebrow">Unit 2 synthesis</p>
   <h1>Why are more cookies late?</h1>
 
   <div class="steps" role="tablist" aria-label="Steps">
-    <button type="button" class="step" role="tab" id="tab-0" aria-controls="frame-0" data-frame="0" data-tone="read"><b>1</b>Read</button>
-    <button type="button" class="step" role="tab" id="tab-1" aria-controls="frame-1" data-frame="1" data-tone="average"><b>2</b>Average</button>
-    <button type="button" class="step" role="tab" id="tab-2" aria-controls="frame-2" data-frame="2" data-tone="condition"><b>3</b>Condition</button>
-    <button type="button" class="step" role="tab" id="tab-3" aria-controls="frame-3" data-frame="3" data-tone="pair"><b>4</b>Pair</button>
-    <button type="button" class="step" role="tab" id="tab-4" aria-controls="frame-4" data-frame="4" data-tone="slice"><b>5</b>Slice</button>
-    <button type="button" class="step" role="tab" id="tab-5" aria-controls="frame-5" data-frame="5" data-tone="solve"><b>6</b>Solve</button>
+    <button type="button" class="step" role="tab" id="tab-0" aria-controls="frame-0" data-frame="0" data-tone="read"><b><svg class="ti" aria-hidden="true" focusable="false"><use href="#a-ti-0"/></svg>1</b>Read</button>
+    <button type="button" class="step" role="tab" id="tab-1" aria-controls="frame-1" data-frame="1" data-tone="average"><b><svg class="ti" aria-hidden="true" focusable="false"><use href="#a-ti-1"/></svg>2</b>Average</button>
+    <button type="button" class="step" role="tab" id="tab-2" aria-controls="frame-2" data-frame="2" data-tone="condition"><b><svg class="ti" aria-hidden="true" focusable="false"><use href="#a-ti-2"/></svg>3</b>Condition</button>
+    <button type="button" class="step" role="tab" id="tab-3" aria-controls="frame-3" data-frame="3" data-tone="pair"><b><svg class="ti" aria-hidden="true" focusable="false"><use href="#a-ti-3"/></svg>4</b>Pair</button>
+    <button type="button" class="step" role="tab" id="tab-4" aria-controls="frame-4" data-frame="4" data-tone="slice"><b><svg class="ti" aria-hidden="true" focusable="false"><use href="#a-ti-4"/></svg>5</b>Slice</button>
+    <button type="button" class="step" role="tab" id="tab-5" aria-controls="frame-5" data-frame="5" data-tone="solve"><b><svg class="ti" aria-hidden="true" focusable="false"><use href="#a-ti-5"/></svg>6</b>Solve</button>
   </div>
 
   <!-- Step 1: read each log on its own -->
@@ -332,11 +378,16 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
     </div>
     <div class="intro" data-go="Read the logs">
       <p class="kicker lead-kicker">The setup</p>
+      <div class="banner" aria-hidden="true">
+        <svg class="b-chef" viewBox="0 0 22 28"><use href="#a-chef"/></svg>
+        <p class="b-name"><b>Crumbs &amp; Co.</b><small>Fresh cookies on the move!</small></p>
+        <div class="b-road"><svg class="b-van" viewBox="0 0 44 23"><use href="#a-van"/></svg></div>
+      </div>
       <div class="intro-body">
         <div class="intro-lines">
           <p class="ln">Crumbs &amp; Co. bakes cookies to order and promises them at your door within 30 minutes.</p>
           <p class="ln">Each order's ticket logs two times: minutes in the oven, <math><mi>X</mi></math>, and minutes on the road, <math><mi>Y</mi></math>. An order is late when <math><mi>X</mi><mo>+</mo><mi>Y</mi><mo>&gt;</mo><mn>30</mn></math>.</p>
-          <p class="ln">Last month a new schedule put kitchen staff and drivers on one shared roster. Late orders went from <b id="f0-late-old">52</b> to <b id="f0-late-new">99</b> of 400.</p>
+          <p class="ln"><svg class="shift" viewBox="0 0 48 26" aria-hidden="true" focusable="false"><rect x="0.5" y="0.5" width="47" height="25" rx="4" fill="#fff" stroke="#c9bba6"/><use href="#a-chefT" x="2" y="1" width="20" height="25.5"/><use href="#a-driverT" x="25" y="1" width="20" height="25.5"/></svg>Last month a new schedule put kitchen staff and drivers on one shared roster. Late orders went from <b id="f0-late-old">52</b> to <b id="f0-late-new">99</b> of 400.</p>
           <p class="ln bridge">Why? The kitchen kept one half of each ticket and the drivers the other. Start with those two logs.</p>
         </div>
         <svg id="scene" class="scene" role="img" aria-labelledby="scene-title" aria-describedby="scene-desc">
@@ -475,6 +526,7 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
         <span class="drag-pill" id="joint-help">Drag or use the arrow keys to turn; Home resets</span>
         <p id="joint-desc" class="visually-hidden"></p>
       </div>
+      <div class="fig-bar"><span class="fb-lab" aria-hidden="true">Read a region</span><div class="chips" id="f3-regions" role="group" aria-label="Read a region" hidden></div></div>
     </div>
     <div class="caps" aria-live="polite">
       <div class="cap" id="f3-old"><span class="flabel">Old month</span><b>?</b><small>pair the orders first</small></div>
@@ -486,7 +538,6 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
           <button type="button" id="f3-go" class="go">Pair the orders<small>each ticket becomes a point (x, y)</small></button>
           <button type="button" id="f3-again" class="again" hidden>Tear the tickets again</button>
         </div>
-        <div class="chips" id="f3-regions" role="group" aria-label="Region" hidden></div>
       </div>
       <div class="act-right">
         <p class="prompt" id="f3-prompt">The kitchen log runs along the front of each square and the drivers' log along the side, the same in both months. Taped together, each ticket is one point: bake time across, delivery time back.</p>
@@ -548,6 +599,7 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
           <button type="button" id="f5-all" class="again" hidden>Show every order again</button>
         </div>
         <p class="legend" id="legend6"><span class="li"><span class="sw s400"></span> 1/400</span> <span class="li"><span class="sw s200"></span> 1/200</span> <span class="li"><span class="sw s0"></span> 0</span> <span class="li"><span class="sw slate"></span> late corner</span></p>
+        <svg class="owner" viewBox="0 0 30 32" aria-hidden="true" focusable="false"><use href="#a-owner"/></svg>
       </div>
       <div class="act-right">
         <p class="prompt" id="f5-prompt"></p>
@@ -748,6 +800,102 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
     if (parent) parent.appendChild(n);
     return n;
   }
+  // Chocolate-chip cookies, each its own: eight seeded chip layouts (three to five chips of mixed sizes,
+  // scattered without touching), and every order picks a layout and a turn. Late orders are sugar cookies.
+  var CHIPS = (function () {
+    var r = M.rng(SEED + 7), defs = document.querySelector('svg.defs defs'), out = [];
+    for (var v = 0; v < 8; v++) {
+      var chips = [], n = 3 + Math.floor(r() * 3), tries = 0;
+      while (chips.length < n && tries++ < 400) {
+        var cr = 1.2 + r() * 0.8, a = r() * 2 * Math.PI, d = Math.sqrt(r()) * (6.6 - cr);
+        var c = { x: d * Math.cos(a), y: d * Math.sin(a), r: cr };
+        if (chips.every(function (o) { return Math.hypot(o.x - c.x, o.y - c.y) > o.r + c.r + 1.1; })) chips.push(c);
+      }
+      var sym = el('symbol', { id: 'ck' + v, viewBox: '-10 -10 20 20' }, defs);
+      el('circle', { r: 8.8, class: 'ck-body' }, sym);
+      chips.forEach(function (c) { el('circle', { cx: c.x.toFixed(2), cy: c.y.toFixed(2), r: c.r.toFixed(2), class: 'ck-chip' }, sym); });
+      out.push(chips);
+    }
+    return out;
+  })();
+  var LOOK = (function () {
+    var r = M.rng(SEED + 11), L = {};
+    ['old', 'new'].forEach(function (m) { L[m] = D[m].map(function () { return { v: Math.floor(r() * 8), a: Math.floor(r() * 360) }; }); });
+    return L;
+  })();
+  // The <use> attributes for order i of month m as a cookie of side s centred at (cx, cy).
+  function cookie(m, i, cx, cy, s, late) {
+    var k = LOOK[m][i];
+    return { href: late ? '#ckl' : '#ck' + k.v, x: cx - s / 2, y: cy - s / 2, width: s, height: s, transform: 'rotate(' + k.a + ' ' + cx + ' ' + cy + ')' };
+  }
+  // The cast, all bears, after the banner in Sabrina Queipo's storyboard: the chef bear (the kitchen), the driver
+  // bear in the blue van (the drivers) and the owner bear (Crumbs & Co.). Inline fills, so the same markup also draws
+  // to a canvas for the 3D floor print (CookieKit.artSVG). Tab glyphs are strokes in currentColor, the tab's tone.
+  var ART = (function () {
+    var FUR = '#a06b45', DARK = '#3b2312', RIM = '#5a3418', MUZ = '#e6c49a', EAR = '#c08a57';
+    function head(cx, cy, r, tired) {
+      var e = r * 0.36, s = '<circle cx="' + (cx - r * 0.78) + '" cy="' + (cy - r * 0.62) + '" r="' + r * 0.38 + '" fill="' + FUR + '" stroke="' + RIM + '" stroke-width="0.7"/>' +
+        '<circle cx="' + (cx + r * 0.78) + '" cy="' + (cy - r * 0.62) + '" r="' + r * 0.38 + '" fill="' + FUR + '" stroke="' + RIM + '" stroke-width="0.7"/>' +
+        '<circle cx="' + (cx - r * 0.78) + '" cy="' + (cy - r * 0.62) + '" r="' + r * 0.18 + '" fill="' + EAR + '"/>' +
+        '<circle cx="' + (cx + r * 0.78) + '" cy="' + (cy - r * 0.62) + '" r="' + r * 0.18 + '" fill="' + EAR + '"/>' +
+        '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + FUR + '" stroke="' + RIM + '" stroke-width="0.8"/>' +
+        '<ellipse cx="' + cx + '" cy="' + (cy + r * 0.38) + '" rx="' + r * 0.46 + '" ry="' + r * 0.34 + '" fill="' + MUZ + '"/>' +
+        '<ellipse cx="' + cx + '" cy="' + (cy + r * 0.24) + '" rx="' + r * 0.17 + '" ry="' + r * 0.12 + '" fill="' + DARK + '"/>';
+      if (tired) s += '<path d="M' + (cx - e - 1.1) + ' ' + (cy - r * 0.08) + 'h2.2M' + (cx + e - 1.1) + ' ' + (cy - r * 0.08) + 'h2.2" stroke="' + DARK + '" stroke-width="0.8" stroke-linecap="round"/>' +
+        '<ellipse cx="' + cx + '" cy="' + (cy + r * 0.6) + '" rx="' + r * 0.12 + '" ry="' + r * 0.15 + '" fill="' + DARK + '"/>';
+      else s += '<circle cx="' + (cx - e) + '" cy="' + (cy - r * 0.08) + '" r="' + r * 0.11 + '" fill="' + DARK + '"/><circle cx="' + (cx + e) + '" cy="' + (cy - r * 0.08) + '" r="' + r * 0.11 + '" fill="' + DARK + '"/>' +
+        '<path d="M' + (cx - r * 0.16) + ' ' + (cy + r * 0.56) + 'q' + r * 0.16 + ' ' + r * 0.14 + ' ' + r * 0.32 + ' 0" fill="none" stroke="' + DARK + '" stroke-width="0.6" stroke-linecap="round"/>';
+      return s;
+    }
+    function toque(cx, top, w) { // a white chef's hat: three puffs over a band
+      var p = w / 3, st = '" fill="#fff" stroke="#a89a86" stroke-width="0.7"/>';
+      return '<circle cx="' + (cx - p) + '" cy="' + (top + p * 1.1) + '" r="' + p * 0.95 + st + '<circle cx="' + (cx + p) + '" cy="' + (top + p * 1.1) + '" r="' + p * 0.95 + st +
+        '<circle cx="' + cx + '" cy="' + (top + p * 0.85) + '" r="' + p * 1.05 + st + '<rect x="' + (cx - w / 2) + '" y="' + (top + p * 1.6) + '" width="' + w + '" height="' + p * 1.1 + '" rx="0.8' + st;
+    }
+    function cap(cx, top, w) { // a driver's cap in the van's dark blue
+      return '<path d="M' + (cx - w / 2) + ' ' + (top + w * 0.42) + 'a' + w / 2 + ' ' + w * 0.42 + ' 0 0 1 ' + w + ' 0z" fill="#3f6488" stroke="#2c4a68" stroke-width="0.6"/>' +
+        '<path d="M' + (cx + w * 0.2) + ' ' + (top + w * 0.42) + 'h' + w * 0.5 + '" stroke="#2c4a68" stroke-width="1.3" stroke-linecap="round"/>';
+    }
+    var cookieMini = function (cx, cy, r) {
+      return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#c98a4b" stroke="' + RIM + '" stroke-width="0.6"/>' +
+        '<circle cx="' + (cx - r * 0.35) + '" cy="' + (cy - r * 0.3) + '" r="' + r * 0.18 + '" fill="' + DARK + '"/><circle cx="' + (cx + r * 0.38) + '" cy="' + (cy - r * 0.1) + '" r="' + r * 0.16 + '" fill="' + DARK + '"/>' +
+        '<circle cx="' + (cx - r * 0.05) + '" cy="' + (cy + r * 0.42) + '" r="' + r * 0.17 + '" fill="' + DARK + '"/>';
+    };
+    var van = '<path d="M30 7h6.5q5 0 6.5 6.5V19H30z" fill="#7a9fc0" stroke="#4d6f8f" stroke-width="0.8"/>' +
+      '<path d="M32 9h4q3.3 0 4.6 4.6H32z" fill="#e3eef7"/>' + head(35.6, 13.2, 2.6) + cap(35.6, 8.6, 4.8) +
+      '<rect x="1" y="3" width="30" height="16" rx="3" fill="#7a9fc0" stroke="#4d6f8f" stroke-width="0.8"/>' + cookieMini(15.5, 11, 4.6) +
+      '<circle cx="9" cy="19.5" r="3.2" fill="#3b3a38"/><circle cx="9" cy="19.5" r="1.2" fill="#d8d2c8"/><circle cx="35" cy="19.5" r="3.2" fill="#3b3a38"/><circle cx="35" cy="19.5" r="1.2" fill="#d8d2c8"/>';
+    var tab = function (d) { return '<path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'; };
+    return {
+      chef: ['-11 -17 22 28', toque(0, -15, 12) + head(0, 2, 8)],
+      chefT: ['-11 -17 22 28', toque(0, -15, 12) + head(0, 2, 8, true)],
+      driverT: ['-11 -17 22 28', head(0, 2, 8, true) + cap(0, -8.2, 14)],
+      van: ['0 0 44 23', van],
+      owner: ['-15 -11 30 32', head(0, 0, 8) +
+        '<path d="M-9 20v-6q0-5.5 9-5.5t9 5.5v6z" fill="' + FUR + '" stroke="' + RIM + '" stroke-width="0.8"/><path d="M-5 20v-9.4q5-1.6 10 0V20z" fill="#fff7ea" stroke="#a89a86" stroke-width="0.6"/>' +
+        '<rect x="-8.5" y="11.5" width="17" height="8.5" rx="1" fill="#c08a57" stroke="#7a4a22" stroke-width="0.8"/><path d="M0 11.5v8.5" stroke="#fff7ea" stroke-width="1.4"/>' +
+        cookieMini(-4.2, 10.6, 2.6) + '<path d="M9.5 9q-1.8-2 0-4t0-4M12.5 10q-1.8-2 0-4t0-4" fill="none" stroke="#b9ad9c" stroke-width="0.8" stroke-linecap="round"/>'],
+      steam: ['-4 -8 8 8', '<path d="M-1.4 0q-1.6-2 0-4t0-4M1.6 0q-1.6-2 0-4t0-4" fill="none" stroke="#a89a86" stroke-width="0.9" stroke-linecap="round"/>'],
+      'ti-0': ['0 0 16 16', tab('M2 4.5h12v2.6a1.4 1.4 0 0 0 0 2.8v2.6H2V9.9a1.4 1.4 0 0 0 0-2.8zM10.5 5v6.5')],
+      'ti-1': ['0 0 16 16', tab('M2 8.5h12M8 8.5l-2.6 5h5.2zM3.6 8.5V6.2M12.4 8.5V6.2') + '<circle cx="3.6" cy="4.8" r="1.4" fill="currentColor"/><circle cx="12.4" cy="4.8" r="1.4" fill="currentColor"/>'],
+      'ti-2': ['0 0 16 16', tab('M8 9.5m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M8 9.5V6.8M6.5 2.2h3M8 2.2v2.3')],
+      'ti-3': ['0 0 16 16', tab('M6 8m-3.8 0a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0-7.6 0M6 11.8h8v-2.4') + '<circle cx="6" cy="8" r="1.3" fill="currentColor"/>'],
+      'ti-4': ['0 0 16 16', tab('M2.5 13.5L10.2 5.8l1.8 1.8-6.4 5.9zM10.2 5.8l2.4-2.4 1.8 1.8-2.4 2.4')],
+      'ti-5': ['0 0 16 16', tab('M2.5 7h11v6.5h-11zM2 4.6h12V7H2zM8 4.6v8.9')]
+    };
+  })();
+  (function () {
+    var defs = document.querySelector('svg.defs defs'), NSS = 'http://www.w3.org/2000/svg';
+    Object.keys(ART).forEach(function (id) {
+      var doc = new DOMParser().parseFromString('<svg xmlns="' + NSS + '">' + ART[id][1] + '</svg>', 'image/svg+xml');
+      var sym = el('symbol', { id: 'a-' + id, viewBox: ART[id][0] }, defs);
+      [].slice.call(doc.documentElement.childNodes).forEach(function (n) { sym.appendChild(document.importNode(n, true)); });
+    });
+  })();
+  // A standalone SVG document of one piece of art, for drawing to a canvas.
+  function artSVG(id, w, h) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + ART[id][0] + '" width="' + w + '" height="' + h + '">' + ART[id][1] + '</svg>';
+  }
   function h(tag, cls, parent, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -913,7 +1061,10 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
       el('line', { x1: f.xs(v), x2: f.xs(v), y1: y0, y2: y0 + 5, class: 'c-axis' }, svg);
       txt(el('text', { x: f.xs(v), y: y0 + 20, 'text-anchor': 'middle', class: 'c-tick' }, svg), v);
     });
-    if (title) txt(el('text', { x: f.xs(XMAX), y: y0 + 40, 'text-anchor': 'end', class: 'c-rlab' }, svg), title);
+    if (!title) return;
+    var t = txt(el('text', { x: f.xs(XMAX), y: y0 + 40, 'text-anchor': 'end', class: 'c-rlab' }, svg), title);
+    // The kitchen's log carries the chef bear beside its name.
+    if (/bake/.test(title)) el('use', { href: '#a-chef', x: f.xs(XMAX) - t.getComputedTextLength() - 20, y: y0 + 24, width: 16, height: 20.4, class: 'c-icon' }, svg);
   }
   function yTicks(svg, f, ys, ticks) {
     ticks.forEach(function (t) {
@@ -983,22 +1134,29 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
           y: el('rect', { x: tx(o.x), y: y + 19, height: 16, width: 0, class: 'b-y' }, svg),
           xt: el('text', { y: y + 31, 'text-anchor': 'middle', class: 'sc-seg on-x' }, svg),
           yt: el('text', { y: y + 31, 'text-anchor': 'middle', class: 'sc-seg' }, svg),
+          // The journey: the chef bear at the front of the oven bar, the van at the front of the road bar, and the cookie
+          // at the door, warm with steam when on time, a sugar cookie when late.
+          chef: el('use', { href: '#a-chef', y: y + 15, width: 18, height: 22.9, class: 'sc-mark' }, svg),
+          van: el('use', { href: '#a-van', y: y + 19, width: 32, height: 16.7, class: 'sc-mark' }, svg),
+          end: el('use', { href: o.x + o.y > M.LATE ? '#ckl' : '#ck0', y: y + 20, width: 14, height: 14, class: 'sc-mark' }, svg),
+          steam: o.x + o.y > M.LATE ? null : el('use', { href: '#a-steam', y: y + 15, width: 8, height: 8, class: 'sc-mark' }, svg),
         });
       });
       ['old', 'new'].forEach(function (m, j) {
         var gx = j * W / 2 + (W / 2 - gw) / 2, g = el('g', { class: 'sc-grid', 'data-month': m }, svg), cells = [];
         D[m].forEach(function (o, i) {
           var q = PLACE[i], cx = gx + (q % 20) * cell, cy = gy + Math.floor(q / 20) * cell;
-          cells.push(M.isLate(o)
-            ? el('rect', { x: cx + 0.5, y: cy + 0.5, width: cell - 1, height: cell - 1, class: 'tk-late' }, g)
-            : el('circle', { cx: cx + cell / 2, cy: cy + cell / 2, r: cell / 2 - 1, class: 'tk-on' }, g));
+          // Each order is a chocolate-chip cookie; a late one is a pale sugar cookie with a bite out of it.
+          var late = M.isLate(o);
+          var a = cookie(m, i, cx + cell / 2, cy + cell / 2, cell - 1.2, late); a['class'] = late ? 'tk-late' : 'tk-on';
+          cells.push(el('use', a, g));
         });
         r.grids.push(cells);
         r.caps.push(el('text', { x: gx + gw / 2, y: gy + gw + 20, 'text-anchor': 'middle', class: 'sc-cap' }, svg));
       });
       $('scene-desc').textContent = 'Order ticket one: ' + EX[0].x.toFixed(1) + ' minutes in the oven plus ' + EX[0].y.toFixed(1) + ' on the road, on time. Order ticket two: ' +
         EX[1].x.toFixed(1) + ' plus ' + EX[1].y.toFixed(1) + ', over 30 minutes, late. Then each month as 400 tickets, late ones filled: ' +
-        T.old.late + ' late in the old month and ' + T.new.late + ' in the new.';
+        T.old.late + ' late in the old month and ' + T.new.late + ' in the new. Each order is drawn as a chocolate-chip cookie; a late one is a pale sugar cookie with a bite out of it. The chef bear bakes each ticket and the driver bear\u2019s van carries it.';
       return r;
     }
     function update() {
@@ -1015,6 +1173,11 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
         row.xt.setAttribute('x', R.tx(0) + wx / 2); row.xt.textContent = wx > 40 ? 'oven' : '';
         row.yt.setAttribute('x', R.tx(o.x) + wy / 2); row.yt.textContent = wy > 40 ? 'road' : '';
         row.yt.setAttribute('class', 'sc-seg' + (done && late ? ' late' : ''));
+        var fx = R.tx(o.x * ux), fy = R.tx(o.x + o.y * uy), show = function (n, on, x) { if (!n) return; n.style.opacity = on ? 1 : 0; n.setAttribute('x', x); };
+        show(row.chef, t > tl[0] && uy <= 0, fx + 1);
+        show(row.van, uy > 0 && !done, fy - 2);
+        show(row.end, done, fy + 3);
+        show(row.steam, done, fy + 14);
         var s = 'Order ' + (k + 1) + ': oven ' + (o.x * ux).toFixed(1);
         if (uy > 0) s += ' + road ' + (o.y * uy).toFixed(1) + ' = ' + (o.x + o.y * uy).toFixed(1) + ' min';
         if (done) s += late ? ', late' : ', on time';
@@ -1367,7 +1530,7 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
   var lastW = 0;
   window.addEventListener('resize', function () { var w = window.innerWidth; if (w !== lastW) { lastW = w; scene.relayout(); if (enter[cur]) enter[cur](); } });
   // Steps 4 to 6 (joint.js) share these helpers and hooks.
-  window.CookieKit = { M: M, D: D, T: T, SEED: SEED, ANIM: ANIM, $: $, el: el, h: h, txt: txt, say: say, fmt: fmt, frac: frac,
+  window.CookieKit = { M: M, D: D, T: T, SEED: SEED, ANIM: ANIM, $: $, el: el, h: h, txt: txt, say: say, fmt: fmt, frac: frac, cookie: cookie, CHIPS: CHIPS, LOOK: LOOK, artSVG: artSVG, ART: ART,
     tween: tween, frames: frames, reveal: reveal, enter: enter, arrive: arrive, cur: function () { return cur; } };
   show(0);
   window.__cookie = { M: M, D: D, T: T, S1: S1, S2: S2, S3: S3, show: show, set1: set1, played: played, SEED: SEED, scene: scene, EX: EX, flying: function () { return flying; } };
@@ -1427,7 +1590,7 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
   function swap(k, on) { $('f' + k + '-prompt').hidden = on; K.reveal('f' + k + '-changed', on); }
   function mount(k) {
     var slot = $('frame-' + k).querySelector('.joint-slot');
-    if (host.parentNode !== slot) slot.appendChild(host);
+    if (host.parentNode !== slot) slot.insertBefore(host, slot.firstChild); // ahead of step 4's region bar
     if (GL) GL.resize();
   }
   function describe(st) {
@@ -1634,7 +1797,7 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
   }
   function setGiven(on) {
     S6.given = on; readout6();
-    animate6('gu', on ? 1 : 0, 600, function () {
+    animate6('gu', on ? 1 : 0, on ? 1400 : 700, function () { // a sweep from 0 to 10 minutes, or back
       if (!on) return;
       swap(5, true);
       K.say('Only orders still baking at 10 minutes: old month ' + pct(M.pLateGiven('old')) + ', new month ' + pct(M.pLateGiven('new')) + '. Both double.');
@@ -1674,8 +1837,9 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
     var half = W / 2, side = Math.min(290, Math.floor(half - 64)), top = 26, H = top + side + 44, rad = side > 200 ? 2.5 : 1.9;
     map.setAttribute('viewBox', '0 0 ' + W + ' ' + H); map.setAttribute('width', W); map.setAttribute('height', H);
     [].slice.call(map.childNodes).forEach(function (n) { n.remove(); });
-    var defs = el('defs', {}, map), pat = el('pattern', { id: 'hatch2', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
-    el('line', { x1: 0, y1: 0, x2: 0, y2: 7, class: 'm-hatch' }, pat);
+    // The late corner is a wire cooling rack, where the late cookies went cold: one thin wire each way per tile.
+    var defs = el('defs', {}, map), pat = el('pattern', { id: 'rack2', width: 7, height: 7, patternUnits: 'userSpaceOnUse' }, defs);
+    el('path', { d: 'M0 3.5H7M3.5 0V7', class: 'm-wire' }, pat);
     var r = { W: W, side: side, ox: {}, top: top, dots: {}, halves: {} };
     MONTHS.forEach(function (m, j) {
       var ox = j * half + Math.max(40, (half - side) / 2 + 12); r.ox[m] = ox;
@@ -1697,8 +1861,11 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
       });
       r['over' + m] = el('g', {}, map);
       var dg = el('g', {}, map), hg = el('g', {}, map);
-      r.dots[m] = D[m].map(function (o) { return el('circle', { r: rad, class: 'm-dot' + (M.isLate(o) ? ' is-late' : '') }, dg); });
-      r.halves[m] = D[m].map(function () { return el('circle', { r: rad, class: 'm-dot' }, hg); });
+      // Each order is a cookie (a late one becomes a bitten sugar cookie once the late corner is shaded); halves stay plain dots.
+      var cs = rad * 3;
+      r.dots[m] = D[m].map(function (o) { return el('use', { width: cs, height: cs, class: 'm-dot' + (M.isLate(o) ? ' is-late' : '') }, dg); });
+      r.halves[m] = D[m].map(function () { return el('circle', { r: rad, class: 'm-dot m-half' }, hg); });
+      r.cs = cs;
       r['top' + m] = el('g', {}, map);
       r['X' + m] = X; r['Y' + m] = Y;
     });
@@ -1713,10 +1880,11 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
       R2['rugX' + m].style.opacity = R2['rugY' + m].style.opacity = 1 - e;
       D[m].forEach(function (o, i) {
         var d = R2.dots[m][i], hh = R2.halves[m][i];
-        d.setAttribute('cx', X(o.x)); d.setAttribute('cy', base + (Y(o.y) - base) * e);
+        var ck = K.cookie(m, i, X(o.x), base + (Y(o.y) - base) * e, R2.cs, M.isLate(o) && st.late > 0.5);
+        d.setAttribute('x', ck.x); d.setAttribute('y', ck.y); d.setAttribute('href', ck.href); d.setAttribute('transform', ck.transform);
         hh.setAttribute('cx', left + (X(o.x) - left) * e); hh.setAttribute('cy', Y(o.y));
         hh.style.opacity = e > 0 && e < 1 ? 1 : 0;
-        d.style.opacity = e > 0 ? (st.given > 0.5 && o.x <= M.MID ? 0.25 : 1) : 0;
+        d.style.opacity = e > 0 ? (st.given > 0 && o.x <= M.MID * st.given ? 0.15 : 1) : 0; // ghosted once the sweep passes
       });
       var ov = R2['over' + m], tp = R2['top' + m];
       while (ov.firstChild) ov.firstChild.remove();
@@ -1725,6 +1893,7 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
       if (st.region) {
         var rb = bounds(st.region);
         el('rect', { x: X(rb.x0), y: Y(rb.y1), width: X(rb.x1) - X(rb.x0), height: Y(rb.y0) - Y(rb.y1), class: 'm-region' }, ov);
+        el('rect', { x: X(rb.x0) + 2, y: Y(rb.y1) + 2, width: X(rb.x1) - X(rb.x0) - 4, height: Y(rb.y0) - Y(rb.y1) - 4, class: 'm-region-in' }, ov); // the cutter's bright inner edge
       }
       if (st.cut != null) {
         el('line', { x1: X(st.cut), x2: X(st.cut), y1: Y(0) + 4, y2: Y(20) - 4, class: 'm-cut' }, tp);
@@ -1733,10 +1902,12 @@ math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; 
       }
       if (st.late > 0) {
         var pts = M.LATE_TRI.map(function (p) { return X(p[0]) + ',' + Y(p[1]); }).join(' ');
-        el('polygon', { points: pts, class: 'm-late', style: 'opacity:' + st.late }, tp);
+        el('polygon', { points: pts, class: 'm-late', style: 'opacity:' + st.late }, ov); // under the cookies, so the late ones show
       }
       if (st.given > 0) {
-        el('rect', { x: X(0), y: Y(20), width: X(10) - X(0), height: side2(), class: 'm-cover', style: 'opacity:' + 0.82 * st.given }, tp);
+        var sx = X(M.MID * st.given); // the sweep, from 0 to 10 minutes
+        el('rect', { x: X(0), y: Y(20), width: sx - X(0), height: side2(), class: 'm-cover', style: 'opacity:0.75' }, ov); // on the dough, under the cookies, which ghost on their own
+        el('line', { x1: sx, x2: sx, y1: Y(0) + 4, y2: Y(20) - 4, class: 'm-sweep' }, tp);
         var strip = el('g', { class: 'm-strip', style: 'opacity:' + st.given }, tp);
         D[m].forEach(function (o) { if (baking(o)) el('line', { x1: X(20) + 6, x2: X(20) + 14, y1: Y(o.y), y2: Y(o.y) }, strip); });
       }
@@ -1781,10 +1952,13 @@ const S = 1 / 20, HH = 90, RS = 2.4, LIFT_Y = 0.52; // 20 minutes is one unit; a
                                                      // the rebuilt log stands area × RS; a lifted slice floats at LIFT_Y
 const OX = {old: 0, new: 4}, MONTHS = ["old", "new"]; // the squares sit far apart, so each view shows only its own
 const CEN = m => [OX[m] + 0.5, 0, -0.5];          // the centre of a month's square; each view aims a little off it
-const C = {frame: 0x7d898b, d400: 0x9fd0cb, d200: 0x2f8a84, edge: 0x1d4a48, dot: 0x2b3638, late: 0xa31f34,
-  region: 0xd99a1e, regionEdge: 0x8a5f00, cut: 0xd9825a, cutEdge: 0xb0532a, sectionTop: 0x7a3a1c, cover: 0xffffff};
+// The bakery palette (style.css): dough blocks, cookies for orders, a steel cookie cutter for a region,
+// and a wire cooling rack for the late corner, where the cookies went cold.
+const C = {frame: 0x8a7a68, d400: 0xecd3a4, d200: 0xdcab6a, side400: 0xd9b87e, side200: 0xbb8749, edge: 0x7a4a22, dot: 0x4a3c33,
+  late: 0x2f6aa3, cutter: 0x9aa4aa, cutterEdge: 0x3a444a, cut: 0xd9825a, cutEdge: 0xb0532a, sweep: 0x5a4a12, sectionTop: 0x7a3a1c, cover: 0xffffff};
+const CK_R = 0.014, CK_H = 0.005; // a cookie's radius and thickness, in scene units
 const P = (m, x, y, h = 0) => new THREE.Vector3(OX[m] + x * S, h, -y * S);
-const R = {}, cams = {};
+const R = {}, cams = {}, sugarShown = {old: 0, new: 0};
 let stacked = false, vw = 0, vh = 0;
 
 function line(pts, color, opts = {}) {
@@ -1815,13 +1989,27 @@ function floorText(text, at, width, opts = {}) {
   mesh.position.copy(at); mesh.position.y = 0.001;
   scene.add(mesh); return mesh;
 }
+// A piece of the page's art (CookieKit.ART) printed flat on the floor beside an axis name. The SVG draws to a canvas
+// once it loads; until then the plane is clear.
+function floorArt(id, at, width, opts = {}) {
+  const [, , vw0, vh0] = K.ART[id][0].split(" ").map(Number), px = 256, ph = Math.round(px * vh0 / vw0);
+  const c = document.createElement("canvas"); c.width = px; c.height = ph;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const img = new Image();
+  img.onload = () => { c.getContext("2d").drawImage(img, 0, 0, px, ph); t.needsUpdate = true; draw(); };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(K.artSVG(id, px, ph));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, width * ph / px), new THREE.MeshBasicMaterial({map: t, transparent: true, depthWrite: false}));
+  mesh.rotation.x = -Math.PI / 2; if (opts.turn) mesh.rotation.z = opts.turn;
+  mesh.position.copy(at); mesh.position.y = 0.0012;
+  scene.add(mesh); return mesh;
+}
 // A unit square outline open at the bottom: (0,0) up to (0,1), across to (1,1), down to (1,0). Scaled to fit a slice.
 function capLine(color) { return line([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(1, 1, 0), new THREE.Vector3(1, 0, 0)], color); }
-function hatchTexture() {
+// One tile of a wire cooling rack: a thin steel wire each way on a clear ground, so the cookies on it read cleanly.
+function rackTexture() {
   const c = document.createElement("canvas"); c.width = c.height = 32;
-  const g = c.getContext("2d"); g.fillStyle = "rgba(163,31,52,0.14)"; g.fillRect(0, 0, 32, 32);
-  g.strokeStyle = "#a31f34"; g.lineWidth = 3;
-  for (const d of [-32, 0, 32]) { g.beginPath(); g.moveTo(d, 32); g.lineTo(d + 32, 0); g.stroke(); }
+  const g = c.getContext("2d"); g.fillStyle = "#6f7a80";
+  g.fillRect(0, 15, 32, 2); g.fillRect(15, 0, 2, 32);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -1831,35 +2019,118 @@ function floorShape(m, poly, mat, h) {
   const mesh = new THREE.Mesh(g, mat); mesh.position.y = h; scene.add(mesh); return mesh;
 }
 
+// ---------- Cookies and dough ----------
+function canvasTex(px, draw) {
+  const c = document.createElement("canvas"); c.width = c.height = px; draw(c.getContext("2d"), px);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+// A cookie's top, from one of the page's chip layouts (CookieKit.CHIPS, in a 20-unit box), or a sugar cookie's.
+function cookieTex(chips) {
+  return canvasTex(128, (g, n) => {
+    const k = n / 20, css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+    g.translate(n / 2, n / 2);
+    g.beginPath(); g.arc(0, 0, 9.3 * k, 0, 2 * Math.PI); g.fillStyle = chips ? css("--cookie") : css("--sugar"); g.fill();
+    g.lineWidth = 1.4 * k; g.strokeStyle = chips ? css("--rim") : css("--sugar-rim"); g.beginPath(); g.arc(0, 0, 9.1 * k, 0, 2 * Math.PI); g.stroke();
+    if (chips) { g.fillStyle = css("--chip"); for (const c of chips) { g.beginPath(); g.arc(c.x * k, c.y * k, c.r * k, 0, 2 * Math.PI); g.fill(); } }
+    else {
+      const col = {b: css("--late"), p: css("--spr-p"), y: css("--spr-y")}; // the same rainbow sprinkles as the page's #ckl
+      for (const [x, y, a, c] of [[-3.2, -2.6, -0.5, "b"], [-0.6, 4, 0.4, "p"], [-4.8, 2.6, 1.2, "y"], [3.2, 2.7, -1, "b"], [0.8, -5, 0.9, "y"], [-5.6, -0.6, 0.1, "p"]]) {
+        g.fillStyle = col[c]; g.save(); g.translate(x * k, y * k); g.rotate(a); g.beginPath(); g.roundRect(-2.3 * k, -1 * k, 4.6 * k, 2 * k, 1 * k); g.fill(); g.restore();
+      }
+    }
+  });
+}
+// Half a cookie as a flat shape: the front half (the kitchen's, y < 0) or the back half (the driver's). A sugar
+// cookie's back half has the bite out of it, as in the page's #ckl symbol.
+function halfShape(front, bite) {
+  const R = CK_R, sh = new THREE.Shape(), q = R / 9;
+  if (front) { sh.moveTo(-R, 0); sh.absarc(0, 0, R, Math.PI, 2 * Math.PI, false); sh.lineTo(-R, 0); return sh; }
+  sh.moveTo(R, 0);
+  if (!bite) { sh.absarc(0, 0, R, 0, Math.PI, false); }
+  else {
+    sh.absarc(0, 0, R, 0, Math.atan2(2.3, 8.7), false);
+    sh.absarc(7 * q, 7 * q, 5 * q, Math.atan2(-4.7, 1.7), Math.atan2(1.7, -4.7) - 2 * Math.PI, true);
+    sh.absarc(0, 0, R, Math.atan2(8.7, 2.3), Math.PI, false);
+  }
+  sh.lineTo(R, 0); return sh;
+}
+function halfGeo(front, bite) {
+  const g = new THREE.ExtrudeGeometry(halfShape(front, bite), {depth: CK_H, bevelEnabled: false, curveSegments: 10});
+  g.rotateX(-Math.PI / 2); // shape (x, y) lies on the floor as (x, -z); the top cap faces up
+  return g;
+}
+function cookieMats(tex) {
+  tex.repeat.set(1 / (2 * CK_R), 1 / (2 * CK_R)); tex.offset.set(0.5, 0.5); // the cap's UVs are its shape coordinates
+  return [new THREE.MeshLambertMaterial({map: tex, transparent: true}), new THREE.MeshLambertMaterial({color: 0x8a5a30, transparent: true})];
+}
+// Dough for a block's top: speckled only, so the cookies on it are the only chips.
+function doughTex(base) {
+  return canvasTex(256, (g, n) => {
+    g.fillStyle = base; g.fillRect(0, 0, n, n);
+    const r = M.rng(5);
+    for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? "rgba(255,250,235,0.35)" : "rgba(122,74,34,0.18)"; g.beginPath(); g.arc(r() * n, r() * n, 1 + r() * 2.2, 0, 2 * Math.PI); g.fill(); }
+  });
+}
+function knifeTex() {
+  return canvasTex(128, (g, n) => {
+    g.translate(n / 2, 0);
+    g.fillStyle = "#6b3f1f"; g.fillRect(-9, 82, 18, 42);                       // the handle, nearest the viewer
+    g.fillStyle = "#e9edf0"; g.strokeStyle = "#5f6b72"; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(-9, 82); g.lineTo(-9, 18); g.quadraticCurveTo(-9, 4, 9, 2); g.lineTo(9, 82); g.closePath(); g.fill(); g.stroke();
+  });
+}
 function build() {
   scene = new THREE.Scene(); scene.background = new THREE.Color("#ffffff");
   scene.add(new THREE.AmbientLight(0xffffff, 1.35));
   const sun = new THREE.DirectionalLight(0xffffff, 2.3); sun.position.set(-1.5, 3, 2.2); scene.add(sun);
-  const dotGeo = new THREE.SphereGeometry(0.011, 10, 8), white = () => new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true});
-  const hatch = hatchTexture();
+  const rack = rackTexture();
+  // Cookie halves: one geometry per half, a texture per chip layout, and the sugar cookie's.
+  const geo = {front: halfGeo(true, false), back: halfGeo(false, false), backBite: halfGeo(false, true)};
+  const chipTex = K.CHIPS.map(ch => cookieTex(ch)), sugarTex = cookieTex(null);
+  const dough = {[1 / 400]: doughTex("#ecd3a4"), [1 / 200]: doughTex("#dcab6a")};
   for (const m of MONTHS) {
     const r = R[m] = {};
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: 0xf7f8f5}));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({color: 0xfbf6ee}));
     floor.rotation.x = -Math.PI / 2; floor.position.set(OX[m] + 0.5, -0.002, -0.5); scene.add(floor);
     scene.add(line([P(m, 0, 0), P(m, 20, 0), P(m, 20, 20), P(m, 0, 20), P(m, 0, 0)], C.frame));
     // Axis print on the floor: bake time along the front, delivery time along the side.
     floorText("bake time x", P(m, 10, -3.6), 0.42);
     floorText("delivery time y", P(m, -3.6, 10), 0.5, {turn: Math.PI / 2});
+    floorArt("chef", P(m, 15.9, -3.6), 0.075);
+    floorArt("van", P(m, -3.6, 3.6), 0.12, {turn: Math.PI / 2});
     for (const v of [0, 10, 20]) { floorText(String(v), P(m, v, -1.6), 0.07); if (v) floorText(String(v), P(m, -1.6, v), 0.07); }
     // The two logs: ticks along the front (bake) and the side (delivery).
     r.rugX = segments(D[m].map(o => [P(m, o.x, -0.4), P(m, o.x, -1.0)]), C.dot);
     r.rugY = segments(D[m].map(o => [P(m, -0.4, o.y), P(m, -1.0, o.y)]), C.dot);
     scene.add(r.rugX, r.rugY);
-    // Each order as two halves: the kitchen half rides in from the front, the driver half from the side, and they meet.
-    r.a = new THREE.InstancedMesh(dotGeo, white(), M.N); r.b = new THREE.InstancedMesh(dotGeo, white(), M.N);
-    r.a.frustumCulled = r.b.frustumCulled = false; // the orders move; a bounds sphere kept from the first frame would cull them
-    const col = new THREE.Color(C.dot);
-    for (let i = 0; i < M.N; i++) { r.a.setColorAt(i, col); r.b.setColorAt(i, col); }
-    scene.add(r.a, r.b);
+    // Each order is a cookie in two halves: the kitchen half rides in from the front, the driver half from the side,
+    // and they snap together at (x, y). One pair of meshes per chip layout; late orders also have a sugar cookie,
+    // shown once the late corner is shaded.
+    const look = K.LOOK[m], late = D[m].map(o => M.isLate(o));
+    r.sets = K.CHIPS.map((_, v) => ({ids: D[m].map((o, i) => i).filter(i => look[i].v === v), tex: chipTex[v], sugar: false}));
+    r.sets.push({ids: D[m].map((o, i) => i).filter(i => late[i]), tex: sugarTex, sugar: true});
+    for (const st of r.sets) {
+      const mats = cookieMats(st.tex);
+      st.a = new THREE.InstancedMesh(geo.front, mats, Math.max(1, st.ids.length));
+      st.b = new THREE.InstancedMesh(st.sugar ? geo.backBite : geo.back, mats, Math.max(1, st.ids.length));
+      st.a.frustumCulled = st.b.frustumCulled = false; // the orders move; a bounds sphere kept from the first frame would cull them
+      st.a.count = st.b.count = st.ids.length;
+      // Ghosts: the same cookies in see-through copies of the materials, for orders no longer baking at 10 minutes in
+      // step 6. Each cookie fades into the background itself, so one hanging off the square's edge fades with it.
+      const ghost = mats.map(mt => { const g = mt.clone(); g.depthWrite = false; return g; });
+      st.ga = new THREE.InstancedMesh(geo.front, ghost, Math.max(1, st.ids.length));
+      st.gb = new THREE.InstancedMesh(st.sugar ? geo.backBite : geo.back, ghost, Math.max(1, st.ids.length));
+      st.ga.frustumCulled = st.gb.frustumCulled = false; st.ga.renderOrder = st.gb.renderOrder = 7;
+      st.ga.count = st.gb.count = st.ids.length; st.ghost = ghost;
+      scene.add(st.a, st.b, st.ga, st.gb);
+    }
     // Density blocks on one shared height scale (WP-7: the new blocks stand twice as tall).
     r.blocks = M.MODELS[m].map(b => {
       const g = new THREE.Group();
-      const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({color: b.h === 1 / 400 ? C.d400 : C.d200, transparent: true, opacity: 0.9}));
+      // Dough: a speckled top with a few chips, and a baked edge on the sides (BoxGeometry faces: +x, -x, +y, -y, +z, -z).
+      const sideMat = new THREE.MeshLambertMaterial({color: b.h === 1 / 400 ? C.side400 : C.side200, transparent: true, opacity: 0.92});
+      const topMat = new THREE.MeshLambertMaterial({map: dough[b.h], transparent: true, opacity: 0.95});
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({color: C.edge, transparent: true}));
       g.add(box, edges); g.userData = b;
       g.position.set(OX[m] + (b.x0 + b.x1) / 2 * S, 0, -(b.y0 + b.y1) / 2 * S);
@@ -1868,6 +2139,9 @@ function build() {
     r.region = new THREE.Group(); scene.add(r.region);
     // The cut: a line across the floor at x, and the cross-section it makes inside the block (one part in each month).
     r.cutLine = line([P(m, 0, -0.6, 0.003), P(m, 0, 20.6, 0.003)], C.cutEdge); scene.add(r.cutLine);
+    // A knife lying at the front of the cut, blade pointing along it.
+    r.knife = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.28), new THREE.MeshBasicMaterial({map: knifeTex(), transparent: true, depthWrite: false}));
+    r.knife.rotation.x = -Math.PI / 2; r.knife.position.copy(P(m, 0, -4.2, 0.004)); scene.add(r.knife);
     r.sec = new THREE.Group(); r.sec.rotation.y = Math.PI / 2; scene.add(r.sec); // local x runs along delivery time
     r.secFace = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0), new THREE.MeshBasicMaterial({color: C.cut, transparent: true, side: THREE.DoubleSide, depthTest: false}));
     r.secFace.renderOrder = 5; r.secTop = capLine(C.sectionTop); r.secTop.material.depthTest = false; r.secTop.renderOrder = 6;
@@ -1892,13 +2166,18 @@ function build() {
     r.ribbon.position.set(OX[m], 0, 0.9 * S); scene.add(r.ribbon);
     r.ribbonTop = line([P(m, 0, -0.9, RS / 20), P(m, 20, -0.9, RS / 20)], C.cutEdge, {dashed: true}); scene.add(r.ribbonTop);
     r.ribbonLab = textMesh("1/20", 0.1, {bold: true, color: "#7a3a1c", align: "left"}); r.ribbonLab.position.copy(P(m, 21.6, -0.9, RS / 20)); scene.add(r.ribbonLab);
-    // Late corner, hatched, and the cover over orders not still baking.
-    r.late = floorShape(m, M.LATE_TRI, new THREE.MeshBasicMaterial({map: hatch, transparent: true, depthWrite: false}), 0.004);
-    r.late.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = v * 30; });
+    // Late corner, a cooling rack, and a pale wash on the dough under orders not still baking (under the cookies,
+    // which ghost on their own).
+    r.late = floorShape(m, M.LATE_TRI, new THREE.MeshBasicMaterial({map: rack, transparent: true, depthWrite: false}), 0.004);
+    r.late.geometry.attributes.uv.array.forEach((v, i, a) => { a[i] = v * 20; }); // one wire a minute
     r.late.renderOrder = 4;
     r.lateEdge = line([...M.LATE_TRI, M.LATE_TRI[0]].map(([x, y]) => P(m, x, y, 0.005)), C.late); scene.add(r.lateEdge);
-    r.cover = floorShape(m, M.rect(0, 10, 0, 20), new THREE.MeshBasicMaterial({color: C.cover, transparent: true, depthTest: false}), 0.03);
-    r.cover.renderOrder = 6;
+    // "Only orders still baking at 10 minutes" sweeps a line from x = 0 to 10; the wash grows behind it and each cookie it
+    // passes ghosts. The wash is one minute wide, stretched to the sweep.
+    r.cover = new THREE.Mesh(new THREE.PlaneGeometry(S, 20 * S).translate(S / 2, 0, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color: C.cover, transparent: true, opacity: 0.75, depthWrite: false}));
+    r.cover.position.set(OX[m], 0.0018, -10 * S); r.cover.renderOrder = 6; scene.add(r.cover);
+    r.sweep = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.004, 20 * S + 0.03), new THREE.MeshBasicMaterial({color: C.sweep}));
+    r.sweep.position.set(OX[m], 0.003, -10 * S); r.sweep.renderOrder = 8; scene.add(r.sweep);
     r.strip = segments(D[m].filter(o => o.x > M.MID).map(o => [P(m, 20.5, o.y, 0.002), P(m, 21.6, o.y, 0.002)]), C.dot);
     r.strip.renderOrder = 7; scene.add(r.strip);
   }
@@ -1909,60 +2188,69 @@ let mat4 = null, pos = null, lastRegion = null, lastState = null;
 function render(st) {
   lastState = st;
   const lift = st.rise * (1 - st.flat), pair = st.pair;
-  const late = new THREE.Color(C.late), dot = new THREE.Color(C.dot), faded = new THREE.Color(0xdfe4e3);
   for (const m of MONTHS) {
     const r = R[m];
     r.rugX.material.opacity = r.rugY.material.opacity = 1 - pair;
     r.rugX.visible = r.rugY.visible = pair < 1;
-    D[m].forEach((o, i) => {
-      const k = 1 - 0.3 * st.flat, h = M.pdf2(m, o.x, o.y) * HH * lift + 0.011 * k, shown = pair > 0;
-      pos.set(OX[m] + o.x * S, h, -(-0.7 + (o.y + 0.7) * pair) * S);
-      mat4.makeScale(shown ? k : 0, shown ? k : 0, shown ? k : 0).setPosition(pos);
-      r.a.setMatrixAt(i, mat4);
-      pos.set(OX[m] + (-0.7 + (o.x + 0.7) * pair) * S, h, -o.y * S);
-      const kb = shown && pair < 1 ? k : 0; mat4.makeScale(kb, kb, kb).setPosition(pos);
-      r.b.setMatrixAt(i, mat4);
-      const c = st.given > 0.5 && o.x <= M.MID ? faded : st.late > 0.5 && M.isLate(o) ? late : dot;
-      r.a.setColorAt(i, c); r.b.setColorAt(i, c);
-    });
-    r.a.instanceMatrix.needsUpdate = r.b.instanceMatrix.needsUpdate = true;
-    r.a.instanceColor.needsUpdate = r.b.instanceColor.needsUpdate = true;
+    const k = 1 + 0.35 * st.flat, shown = pair > 0, zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    sugarShown[m] = 0;
+    for (const set of r.sets) {
+      set.ids.forEach((i, j) => {
+        const o = D[m][i], sugar = st.late > 0.5 && M.isLate(o), on = shown && set.sugar === sugar;
+        const s = on ? k : 0, h = M.pdf2(m, o.x, o.y) * HH * lift + 0.0006, gh = st.given > 0 && o.x <= M.MID * st.given;
+        const [ma, ga] = gh ? [set.ga, set.a] : [set.a, set.ga], [mb, gb] = gh ? [set.gb, set.b] : [set.b, set.gb];
+        pos.set(OX[m] + o.x * S, h, -(-0.7 + (o.y + 0.7) * pair) * S);   // the kitchen half, in from the front
+        mat4.makeScale(s, s, s).setPosition(pos); ma.setMatrixAt(j, mat4); ga.setMatrixAt(j, zero);
+        pos.set(OX[m] + (-0.7 + (o.x + 0.7) * pair) * S, h, -o.y * S);   // the driver half, in from the side
+        mat4.makeScale(s, s, s).setPosition(pos); mb.setMatrixAt(j, mat4); gb.setMatrixAt(j, zero);
+        if (on && set.sugar) sugarShown[m]++;
+      });
+      for (const g of set.ghost) g.opacity = 0.15;
+      set.a.instanceMatrix.needsUpdate = set.b.instanceMatrix.needsUpdate = set.ga.instanceMatrix.needsUpdate = set.gb.instanceMatrix.needsUpdate = true;
+    }
     r.blocks.forEach(g => {
       const b = g.userData, ht = Math.max(0.0015, b.h * HH * lift);
       g.scale.set((b.x1 - b.x0) * S, ht, (b.y1 - b.y0) * S); g.position.y = ht / 2;
       g.visible = st.rise > 0;
-      g.children[0].material.opacity = 0.9 * Math.min(1, st.rise * 1.4);
+      for (const mt of new Set(g.children[0].material)) mt.opacity = (mt.map ? 0.95 : 0.92) * Math.min(1, st.rise * 1.4);
       g.children[1].material.opacity = Math.min(1, st.rise * 1.4) * (1 - 0.7 * st.flat);
     });
-    // Region: a light footprint, a bright outline and an edged volume, so the blocks still read through it.
+    // Region: a steel cookie cutter pressed into the dough, see-through walls around the volume over the region and a
+    // dark rim, with no tint on the dough itself.
     const rk = st.region ? JSON.stringify(st.region) : null;
     if (rk !== lastRegion) {
       r.region.clear();
       if (st.region) {
         const xs = st.region.map(p => p[0]), ys = st.region.map(p => p[1]);
         const box = {x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys)};
-        const foot = new THREE.Mesh(new THREE.PlaneGeometry((box.x1 - box.x0) * S, (box.y1 - box.y0) * S), new THREE.MeshBasicMaterial({color: C.region, transparent: true, opacity: 0.22, depthWrite: false}));
-        foot.rotation.x = -Math.PI / 2; foot.position.set(OX[m] + (box.x0 + box.x1) / 2 * S, 0.002, -(box.y0 + box.y1) / 2 * S); r.region.add(foot);
-        r.region.add(line([P(m, box.x0, box.y0, 0.004), P(m, box.x1, box.y0, 0.004), P(m, box.x1, box.y1, 0.004), P(m, box.x0, box.y1, 0.004), P(m, box.x0, box.y0, 0.004)], C.regionEdge));
+        r.region.add(line([P(m, box.x0, box.y0, 0.004), P(m, box.x1, box.y0, 0.004), P(m, box.x1, box.y1, 0.004), P(m, box.x0, box.y1, 0.004), P(m, box.x0, box.y0, 0.004)], C.cutterEdge));
         for (const b of M.MODELS[m]) {
           const q = {x0: Math.max(b.x0, box.x0), x1: Math.min(b.x1, box.x1), y0: Math.max(b.y0, box.y0), y1: Math.min(b.y1, box.y1)};
           if (q.x1 <= q.x0 || q.y1 <= q.y0) continue;
           const ht = b.h * HH, geo = new THREE.BoxGeometry((q.x1 - q.x0) * S + 0.006, ht + 0.006, (q.y1 - q.y0) * S + 0.006);
-          const v = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color: C.region, transparent: true, opacity: 0.3, depthWrite: false}));
+          const walls = geo.clone(); walls.setIndex(Array.from(walls.index.array).filter((_, i) => i < 12 || i >= 24)); walls.clearGroups(); // drop the top and bottom faces
+          const v = new THREE.Mesh(walls, new THREE.MeshLambertMaterial({color: C.cutter, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false}));
           v.position.set(OX[m] + (q.x0 + q.x1) / 2 * S, ht / 2, -(q.y0 + q.y1) / 2 * S); v.renderOrder = 3;
-          const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: C.regionEdge}));
+          const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: C.cutterEdge}));
           e.position.copy(v.position); r.region.add(v, e);
+          // The cutter's rim: a steel band standing just proud of the dough along the top edges.
+          const cx = OX[m] + (q.x0 + q.x1) / 2 * S, cz = -(q.y0 + q.y1) / 2 * S, wx = (q.x1 - q.x0) * S + 0.012, wz = (q.y1 - q.y0) * S + 0.012;
+          const steel = new THREE.MeshLambertMaterial({color: C.cutterEdge});
+          for (const [w, d, x, z] of [[wx, 0.005, cx, cz - wz / 2], [wx, 0.005, cx, cz + wz / 2], [0.005, wz, cx - wx / 2, cz], [0.005, wz, cx + wx / 2, cz]]) {
+            const band = new THREE.Mesh(new THREE.BoxGeometry(w, 0.016, d), steel); band.position.set(x, ht + 0.006, z); r.region.add(band);
+          }
         }
       }
     }
     // The cut, its section in the block, the lifted copy and the rebuilt log.
     const showCut = st.cut != null;
+    r.knife.visible = showCut;
     r.cutLine.visible = r.sec.visible = r.lift.visible = r.ribbon.visible = r.ribbonTop.visible = r.ribbonLab.visible = showCut;
     if (showCut) {
       const x = st.cut, p = M.slice(m, x).parts[0];
       // At x = 10 the new month's slice moves from the lower block to the upper one as edge runs 0 to 1.
       const y0 = x === M.MID && m === "new" ? M.MID * st.edge : p.y0, w = (p.y1 - p.y0) * S, ht = p.h * HH;
-      r.cutLine.position.x = x * S;
+      r.cutLine.position.x = x * S; r.knife.position.x = OX[m] + x * S;
       r.sec.position.set(OX[m] + x * S, 0, -y0 * S); r.sec.scale.set(w, ht, 1);
       r.secFace.material.opacity = 0.92 - 0.6 * st.lift;
       // Lifted: from the cut, up and round to face this month's camera (both cameras share one heading).
@@ -1974,6 +2262,7 @@ function render(st) {
       r.lift.rotation.y = ang;
       r.lift.visible = u > 0;
       [r.liftFace, r.liftTop].forEach(o => { o.position.x = y0 * S; o.scale.set(w, ht, 1); });
+      r.liftFace.material.color.setHex(p.h === 1 / 400 ? C.d400 : C.d200); // a slice of cookie bar, its block's dough
       r.aLab.position.x = Math.min(Math.max((y0 + (p.y1 - p.y0) / 2) * S, 0.36), 0.64);
       for (const o of r.lift.children) if (o.material) { o.material.transparent = true; o.material.opacity = (o === r.liftFace ? 0.95 : 1) * Math.min(1, u * 1.5); }
       const sw = Math.max(0.0001, (st.swept || 0) * S);
@@ -1981,7 +2270,7 @@ function render(st) {
     }
     r.late.visible = r.lateEdge.visible = st.late > 0;
     r.late.material.opacity = r.lateEdge.material.opacity = st.late;
-    r.cover.visible = st.given > 0; r.cover.material.opacity = 0.8 * st.given;
+    r.cover.visible = r.sweep.visible = st.given > 0; r.cover.scale.x = Math.max(0.001, M.MID * st.given); r.sweep.position.x = OX[m] + M.MID * st.given * S;
     r.strip.visible = st.given > 0; r.strip.material.opacity = st.given;
   }
   lastRegion = st.region ? JSON.stringify(st.region) : null;
@@ -2042,9 +2331,9 @@ function resize() {
   if (!w) return;
   stacked = w < 560;
   vw = stacked ? w : Math.floor(w / 2);
-  // The flat map needs less height; step 5's lifted slices need more.
+  // The flat map needs less height; step 5's lifted slices need more; step 4's view leaves room for its region bar.
   vh = stacked ? Math.min(viewName === "lift" ? 270 : 230, Math.round(w * (viewName === "lift" ? 0.76 : 0.66)))
-    : Math.min(viewName === "top" ? 290 : viewName === "lift" ? 370 : 320, Math.round(vw * (viewName === "lift" ? 0.98 : 0.8)));
+    : Math.min(viewName === "top" ? 290 : viewName === "lift" ? 370 : 306, Math.round(vw * (viewName === "lift" ? 0.98 : 0.8)));
   const H = stacked ? 2 * vh : vh;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(w, H, false); canvas.style.height = H + "px";
@@ -2084,7 +2373,7 @@ await start({
     canvas.addEventListener("keydown", e => { if (viewName === "top") { e.stopImmediatePropagation(); return; } if (/^Arrow/.test(e.key)) host.classList.add("turned"); }, true);
     new ResizeObserver(resize).observe(host);
     resize();
-    announce("3d", {render, view, resize, draw, info: () => ({view: viewName, stacked, square: {old: squareWidth("old"), new: squareWidth("new")}, cam: cams.old.position.toArray()})});
+    announce("3d", {render, view, resize, draw, info: () => ({view: viewName, stacked, square: {old: squareWidth("old"), new: squareWidth("new")}, sugar: {...sugarShown}, cam: cams.old.position.toArray()})});
   },
 });
 </script>
