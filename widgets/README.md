@@ -22,6 +22,7 @@ the lesson.
 | [Which distribution fits the count?](https://codey-m.github.io/prob_stats/widgets/unit-summary-which-distribution-fits-the-count.html) | Unit 1, Lec. 2: Variance and conditioning | Unit 1 synthesis: which distribution fits the count? |
 | [Normal probabilities](https://codey-m.github.io/prob_stats/widgets/widget-normal-probability.html) | Unit 2, Lec. 3: Probability density functions | Standard normal probability lookup |
 | [Why are more cookies late?](https://codey-m.github.io/prob_stats/widgets/unit-summary-why-are-more-cookies-late.html) | Unit 2, Lec. 4: Conditioning on an event | Unit 2 synthesis: why are more cookies late? |
+| [What's wrong with the patient?](https://codey-m.github.io/prob_stats/widgets/unit-summary-whats-wrong-with-the-patient.html) | Unit 3, Lec. 6: Conditional PDFs and Bayes' rule | Unit 3 synthesis: what's wrong with the patient? |
 | [6.3710x — Glossary](https://codey-m.github.io/prob_stats/widgets/glossary-module2.html) | Glossary tab | Module 2 Glossary |
 
 ## 6.3710.3x Probability & SDA: Multivariate Statistics & Bayesian Inference

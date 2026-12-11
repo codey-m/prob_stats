@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's wrong with the patient?</title>
+<style>
+  /* House synthesis style, as in the 2x unit summaries (unit-summary-why-are-more-cookies-late.html,
+     unit-summary-which-distribution-fits-the-count.html): design values, step tones, stage, kicker,
+     "What changed", buttons, pager and the two-column frame from 820 px. Kimia's condition colors
+     (healthy green, cold blue, flu red, mixture purple) stay as data colors only. */
+  :root { --ink: #1d292b; --muted: #5a676a; --line: #cfd7d5; --paper: #f7f8f5; --panel: #fff; --a: #a31f34; --bad: #7d2a33; color-scheme: light; }
+  [data-tone="t1"] { --tone: #9c3d2e; --wash: #f7e9e5; }
+  [data-tone="t2"] { --tone: #7a4a1f; --wash: #f5ece2; }
+  [data-tone="t3"] { --tone: #684a8f; --wash: #f0ebf7; }
+  [data-tone="t4"] { --tone: #006b68; --wash: #e4f3f1; }
+  [data-tone="t5"] { --tone: #8e3b74; --wash: #f6eaf2; }
+  [data-tone="t6"] { --tone: #5a4a12; --wash: #f4f0dc; }
+  [data-tone="recap"] { --tone: #a31f34; --wash: #f8e8eb; }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body { padding: 18px 16px 26px; font: 16px/1.45 Arial, Helvetica, sans-serif; }
+  main { max-width: 840px; margin: auto; --frame-h: 840px; }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, summary:focus-visible { outline: 3px solid #176ca5; outline-offset: 3px; }
+  h2:focus { outline: none; }
+  .eyebrow { margin: 0 0 3px; color: var(--a); font-size: 12px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
+  h1 { margin: 0 0 8px; font: 500 clamp(28px, 5vw, 38px)/1.1 Georgia, "Times New Roman", serif; }
+  h2 { margin: 0 0 12px; font: 500 clamp(22px, 4vw, 29px)/1.2 Georgia, "Times New Roman", serif; }
+  h3 { margin: 0 0 6px; font-size: 1rem; }
+  p { margin: 0 0 10px; }
+  .lede { color: var(--muted); max-width: 46em; }
+
+  /* Steps, stage, pager */
+  .steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 14px 0 12px; }
+  @media (max-width: 620px) { .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .step { display: grid; justify-items: center; gap: 1px; min-height: 48px; padding: 7px 2px; border: 1px solid var(--line); border-top: 4px solid var(--tone); border-radius: 4px; background: #fff; color: #4a5659; font-size: 13px; }
+  @media (max-width: 480px) { .step { font-size: 12px; letter-spacing: -.02em; } }
+  .step b { font: 700 12px "Courier New", monospace; color: var(--tone); }
+  .step[aria-selected="true"] { background: var(--wash); border-color: var(--tone); color: var(--ink); font-weight: 700; }
+  .stage { position: relative; padding: 20px 20px 18px; border: 1px solid var(--line); border-top: 5px solid var(--tone); border-radius: 8px; background: #fff; }
+  @media (max-width: 620px) { .stage { padding: 15px 11px; } }
+  .kicker { margin: 0 0 2px; color: var(--tone); font: 700 13px "Courier New", monospace; text-transform: uppercase; }
+  .kicker .how { margin-left: 10px; color: var(--muted); font: italic 13px Georgia, serif; text-transform: none; }
+  .problem { color: var(--bad); font-weight: 600; }
+  .premise { padding: 8px 12px; border: 1px dashed #8d9694; border-radius: 6px; background: #fafbf9; }
+  .changed { margin: 8px 0 12px; padding: 12px 14px; border-left: 5px solid var(--tone); background: var(--wash); font: 17px/1.42 Georgia, "Times New Roman", serif; }
+  .changed p { margin: 0; }
+  .changed .head { display: block; margin-bottom: 3px; font: 700 11px Arial, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--tone); }
+  .changed .small { margin-top: 8px; font: 15px/1.4 Arial, sans-serif; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin: 6px 0 8px; }
+  .go { min-height: 52px; padding: 8px 18px; border: 2px solid var(--tone); border-radius: 7px; background: var(--tone); color: #fff; font-size: 17px; font-weight: 700; text-align: left; }
+  .go[aria-disabled="true"] { cursor: wait; opacity: .75; }
+  .go small { display: block; font-size: 13px; font-weight: 400; }
+  .again { min-height: 44px; padding: 8px 12px; border: 1px solid #8a9694; border-radius: 6px; background: #fff; color: var(--ink); font-size: 14px; }
+  .again[aria-pressed="true"] { background: var(--wash); border-color: var(--tone); font-weight: 700; }
+  .pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+  .pager button { min-height: 46px; padding: 8px 14px; border: 1px solid #8a9694; border-radius: 6px; background: #fff; color: var(--ink); font-size: 15px; }
+  .pager button:disabled { opacity: .45; cursor: default; }
+  .pcount { color: var(--muted); font-size: 13px; }
+  .reserve { visibility: hidden; }
+
+  /* Below 820 px everything stacks with the action above the chart: head, text, controls,
+     visual, disclosures, then "What changed" at the bottom. From 820 px: the visual on the
+     left; text, controls and the disclosures on the right; "What changed" across the bottom. */
+  .fstage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "text" "controls" "visual" "more" "changed"; column-gap: 22px; align-content: start; }
+  .f-head { grid-area: head; } .f-text { grid-area: text; } .f-controls { grid-area: controls; }
+  .f-changed { grid-area: changed; } .f-visual { grid-area: visual; margin: 4px 0 8px; } .f-more { grid-area: more; }
+  .f-left, .f-right { display: contents; }
+  @media (min-width: 820px) {
+    .fstage { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-areas: "head head" "left right" "changed changed"; grid-template-rows: auto 1fr auto; align-items: start; }
+    .f-left { display: block; grid-area: left; }
+    .f-right { display: block; grid-area: right; }
+    .f-visual { margin: 0; }
+    .f-changed { margin: 14px 0 0; }
+    /* Every step keeps one height here so the pager stays put. Measured 2026-12-11: the tallest
+       reserved stage is Pair at 827 px, at both 820 and 880 px wide. Re-measure after text changes. */
+    main section.stage { min-height: var(--frame-h) !important; }
+  }
+
+  /* Charts and tables */
+  svg.chart { display: block; width: 100%; }
+  .tick { font-size: 13px; fill: var(--muted); }
+  .axis-label { font-size: 13px; fill: var(--ink); }
+  .mark-label, .value-label { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+  .mark-label { font-size: 13px; font-weight: 700; }
+  .value-label { font-size: 13px; font-weight: 700; fill: var(--ink); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; flex: none; border: 1px solid rgba(0,0,0,.25); }
+  .readout { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .95rem; margin: 6px 0 10px; }
+  .readout th, .readout td { border: 1px solid var(--line); padding: 4px 10px; text-align: right; }
+  .readout th:first-child { text-align: left; }
+  .readout thead th { background: #f1f3f1; }
+  .readout .live { background: var(--wash); font-weight: 700; }
+  .formula { font-size: 1.05rem; font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+  .small-line { color: var(--muted); font-size: 15px; }
+  .notes { margin-top: 12px; padding: 8px 14px; border-left: 4px solid var(--line); background: #f6f7f5; border-radius: 0 6px 6px 0; }
+  .notes summary { font-weight: 700; }
+  .notes p:last-child { margin-bottom: 0; }
+  .notes .key { color: var(--muted); font-size: .95rem; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; width: fit-content; }
+  .data { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; margin-top: 8px; }
+  .data th, .data td { border: 1px solid var(--line); padding: 3px 8px; text-align: right; }
+  .data th { background: #f1f3f1; }
+  .scroll { overflow-x: auto; }
+  .recap { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 14px; }
+  @media (max-width: 560px) { .recap { grid-template-columns: 1fr; } }
+  .recap div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .recap ol { margin: 0; padding-left: 22px; }
+  .recap .aside { grid-column: 1 / -1; background: #fafbf9; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Unit 3 synthesis</p>
+  <h1>What's wrong with the patient?</h1>
+  <p class="lede">At the Elm Street clinic, Dr. Vera can't see what is wrong with a patient. What Dr. Vera can do is count how many times the patient sneezes in an hour, and read a thermometer.</p>
+  <div class="steps" role="tablist" aria-label="Steps" id="tabs"></div>
+  <div id="panels"></div>
+  <div class="pager"><button type="button" id="prev">← Back</button><span class="pcount" id="pcount" aria-live="off"></span><button type="button" id="next">Next →</button></div>
+</main>
+<script>
+(() => {
+  "use strict";
+
+  // ---------- Model (Kimia's clinic) ----------
+  const N = 10;
+  const ks = Array.from({ length: N + 1 }, (_, k) => k);
+  const conditions = [
+    { key: "healthy", name: "Healthy", prior: 0.70, q: 0.1, mu: 36.8, sd: 0.4, fill: "#3E9C5F", ink: "#2b6e43" },
+    { key: "cold", name: "Cold", prior: 0.25, q: 0.4, mu: 37.5, sd: 0.5, fill: "#4C78C8", ink: "#345a9e" },
+    { key: "flu", name: "Flu", prior: 0.05, q: 0.8, mu: 38.5, sd: 0.5, fill: "#D1495B", ink: "#a8323f" },
+  ];
+  const MIX = { fill: "#6B5B8C", ink: "#554670" };
+  const MEAN_INK = "#2C2C2C";
+  const OBSERVED_K = 7;
+  const TEMP = 38.2;
+
+  const choose = (n, k) => { let c = 1; for (let i = 1; i <= k; i++) c = c * (n - k + i) / i; return c; };
+  const binom = (q, k) => choose(N, k) * q ** k * (1 - q) ** (N - k);
+  for (const c of conditions) {
+    c.pmf = ks.map(k => binom(c.q, k));
+    c.mean = ks.reduce((s, k) => s + k * c.pmf[k], 0);
+    c.variance = ks.reduce((s, k) => s + (k - c.mean) ** 2 * c.pmf[k], 0);
+  }
+  const sum = a => a.reduce((s, v) => s + v, 0);
+
+  // Total probability, used forward (step 2) and as Bayes' denominator (step 5).
+  const totalProbability = (priors, k) => sum(conditions.map((c, i) => priors[i] * c.pmf[k]));
+  const priors = conditions.map(c => c.prior);
+  const pX = ks.map(k => totalProbability(priors, k));
+  const EX = sum(ks.map(k => k * pX[k]));
+  const plainMean = sum(conditions.map(c => c.mean)) / conditions.length;
+  const weightedMean = sum(conditions.map(c => c.prior * c.mean));
+
+  // Bayes at the observed count.
+  const fit = conditions.map(c => c.pmf[OBSERVED_K]);
+  const fitOnly = fit.map(v => v / sum(fit));
+  const posterior7 = conditions.map((c, i) => c.prior * fit[i] / totalProbability(priors, OBSERVED_K));
+  const diagProducts = conditions.map((c, i) => c.prior * fit[i]);
+  // Flu prevalence at which flu overtakes cold at k = 7, holding healthy : cold at 0.70 : 0.25.
+  const coldShare = conditions[1].prior / (conditions[0].prior + conditions[1].prior);
+  const fluThreshold = coldShare * fit[1] / (coldShare * fit[1] + fit[2]);
+
+  // Thermometer: same patient; step 5's answer is the prior.
+  const normalPdf = (t, mu, sd) => Math.exp(-0.5 * ((t - mu) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI));
+  const tempDensity = conditions.map(c => normalPdf(TEMP, c.mu, c.sd));
+  const tempWeighted = posterior7.map((p, i) => p * tempDensity[i]);
+  const posteriorTemp = tempWeighted.map(v => v / sum(tempWeighted));
+
+  // Two patients: cold (X1) and flu (X2). Shared draw: one uniform U feeds both inverse CDFs.
+  const P1 = conditions[1], P2 = conditions[2];
+  const cdf = pmf => { let s = 0; return pmf.map(v => (s += v)); };
+  function sharedDrawJoint() {
+    const c1 = cdf(P1.pmf), c2 = cdf(P2.pmf);
+    c1[N] = 1; c2[N] = 1;
+    const cuts = [...new Set([...c1, ...c2])].sort((a, b) => a - b);
+    const J = ks.map(() => ks.map(() => 0));
+    let prev = 0;
+    for (const t of cuts) {
+      if (t <= prev) continue;
+      const u = (prev + t) / 2;
+      const a = c1.findIndex(v => v >= u), b = c2.findIndex(v => v >= u);
+      J[a][b] += t - prev;
+      prev = t;
+    }
+    return J;
+  }
+  const jointDep = sharedDrawJoint();
+  const jointInd = ks.map(a => ks.map(b => P1.pmf[a] * P2.pmf[b]));
+  function jointStats(J) {
+    let e = 0, e2 = 0, ep = 0;
+    for (const a of ks) for (const b of ks) { const w = J[a][b]; e += w * (a + b); e2 += w * (a + b) ** 2; ep += w * a * b; }
+    const m1 = ks.map(a => sum(J[a])), m2 = ks.map(b => sum(ks.map(a => J[a][b])));
+    return { mean: e, variance: e2 - e * e, product: ep, m1, m2 };
+  }
+  const dep = jointStats(jointDep), ind = jointStats(jointInd);
+  // Seeded draws for Pair's strip animation: a count is the first value whose CDF reaches u.
+  const inverseCdf = (pmf, u) => cdf(pmf).findIndex(v => v >= u);
+  const SHARED_US = [0.15, 0.55, 0.9];
+  const SEPARATE_US = [[0.2, 0.85], [0.8, 0.1], [0.5, 0.45], [0.9, 0.25]];
+  const sharedDraws = SHARED_US.map(u => [inverseCdf(P1.pmf, u), inverseCdf(P2.pmf, u)]);
+  const separateDraws = SEPARATE_US.map(([u, v]) => [inverseCdf(P1.pmf, u), inverseCdf(P2.pmf, v)]);
+
+  // ---------- Fixtures from the storyboard ----------
+  const close = (a, b, tol) => Math.abs(a - b) < tol;
+  [0.2456, 0.2813, 0.1658, 0.0940, 0.0708, 0.0525, 0.0324, 0.0207, 0.0178, 0.0138, 0.0054]
+    .forEach((v, k) => console.assert(close(pX[k], v, 5e-5), "p_X(" + k + ") drifted: " + pX[k]));
+  console.assert(close(EX, 2.1, 1e-9) && close(weightedMean, 2.1, 1e-9), "E[X] drifted");
+  console.assert(conditions.map(c => c.mean.toFixed(3)).join() === "1.000,4.000,8.000", "conditional means drifted");
+  console.assert(close(fitOnly[1], 0.174, 5e-4) && close(fitOnly[2], 0.826, 5e-4), "fit-only drifted");
+  console.assert(close(posterior7[1], 0.513, 5e-4) && close(posterior7[2], 0.487, 5e-4), "posterior at 7 drifted");
+  console.assert(close(dep.product, 33.854976, 1e-6) && close(dep.variance, 7.709952, 1e-6) && close(dep.mean, 12, 1e-9), "shared draw drifted");
+  console.assert(close(ind.variance, 4, 1e-9) && close(ind.product, 32, 1e-9), "independent pair drifted");
+  console.assert(ks.every(k => close(dep.m1[k], P1.pmf[k], 1e-12) && close(dep.m2[k], P2.pmf[k], 1e-12)), "shared draw changed a marginal");
+  console.assert(sharedDraws.every(([a, b]) => jointDep[a][b] > 0), "a shared draw left the band");
+  console.assert(separateDraws.filter(([a, b]) => jointDep[a][b] < 1e-12).length >= 3, "separate draws should mostly leave the band");
+  console.assert(close(sum(diagProducts), pX[OBSERVED_K], 1e-12), "Bayes denominator is not the waiting room's bar");
+  console.assert(close(posteriorTemp[2], 0.67847, 5e-6) && close(posteriorTemp[1], 0.32153, 5e-6), "thermometer drifted");
+
+  // ---------- Helpers ----------
+  const f3 = v => v.toFixed(3);
+  const f2 = v => v.toFixed(2);
+  const f1 = v => (Math.round(v * 10) / 10).toString();
+  const pct = v => (v * 100).toFixed(1) + "%";
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const blend = (a, b, t) => "rgb(" + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t)).join(",") + ")";
+  const NS = "http://www.w3.org/2000/svg";
+  function el(name, attrs, parent, text) {
+    const node = document.createElementNS(NS, name);
+    for (const [a, v] of Object.entries(attrs || {})) node.setAttribute(a, v);
+    if (text !== undefined) node.textContent = text;
+    if (parent) parent.append(node);
+    return node;
+  }
+  const html = (tag, props, text) => { const n = document.createElement(tag); Object.assign(n, props || {}); if (text !== undefined) n.textContent = text; return n; };
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const wait = ms => new Promise(r => setTimeout(r, reduced.matches ? 0 : ms));
+  function animate(duration, frame) {
+    if (reduced.matches) { frame(1); return Promise.resolve(); }
+    return new Promise(resolve => {
+      const start = performance.now();
+      const tick = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / duration));
+        frame(ease(t));
+        if (t < 1 && !reduced.matches) requestAnimationFrame(tick); else { frame(1); resolve(); }
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  // Draws axes into an SVG sized to its real pixel width, so text keeps its CSS size.
+  function axes(svg, o) {
+    const W = Math.max(300, Math.round(svg.getBoundingClientRect().width));
+    const pad = Object.assign({ l: 52, r: 12, t: 34, b: 54 }, o.pad || {});
+    const H = o.height, plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("height", H);
+    svg.replaceChildren();
+    const g = { W, H, pad, plotW, plotH };
+    if (o.slots) {
+      g.slot = plotW / o.slots;
+      g.x = v => pad.l + g.slot * (v + 0.5);
+    } else {
+      g.x = v => pad.l + plotW * (v - o.xMin) / (o.xMax - o.xMin);
+    }
+    g.y = p => pad.t + plotH * (1 - p / o.yMax);
+    g.h = p => plotH * p / o.yMax;
+    for (const t of o.yTicks) {
+      el("line", { x1: pad.l, x2: W - pad.r, y1: g.y(t), y2: g.y(t), stroke: t === 0 ? "#6a7378" : "#e3e5e1" }, svg);
+      el("text", { x: pad.l - 8, y: g.y(t) + 4, "text-anchor": "end", class: "tick" }, svg, o.yFmt ? o.yFmt(t) : t.toFixed(1));
+    }
+    o.xTicks.forEach((v, i) => el("text", { x: g.x(v), y: pad.t + plotH + 18, "text-anchor": "middle", class: "tick" }, svg, o.xTickLabels ? o.xTickLabels[i] : v));
+    if (o.xLabel) el("text", { x: pad.l + plotW / 2, y: H - 10, "text-anchor": "middle", class: "axis-label" }, svg, o.xLabel);
+    if (o.yLabel) el("text", { x: 14, y: pad.t + plotH / 2, "text-anchor": "middle", class: "axis-label", transform: "rotate(-90 14 " + (pad.t + plotH / 2) + ")" }, svg, o.yLabel);
+    return g;
+  }
+  const PMF_AXES = { height: 330, slots: N + 1, yMax: 0.5, yTicks: [0, 0.1, 0.2, 0.3, 0.4, 0.5], xTicks: ks, xLabel: "Sneezes in an hour", yLabel: "Probability" };
+
+  function legend(ul, items, note) {
+    ul.replaceChildren(...items.map(c => {
+      const li = html("li");
+      const s = html("span", { className: "swatch" }); s.style.background = c.fill;
+      li.append(s, c.name);
+      return li;
+    }));
+    if (note) ul.append(html("li", {}, note));
+  }
+  function dataTable(table, caption, head, rows) {
+    table.replaceChildren(html("caption", { className: "sr-only" }, caption));
+    const tr = html("tr"); head.forEach(h => { const th = html("th", {}, String(h)); th.scope = "col"; tr.append(th); }); table.append(tr);
+    for (const r of rows) {
+      const row = html("tr");
+      r.forEach((v, i) => { const c = html(i === 0 ? "th" : "td", {}, String(v)); if (i === 0) c.scope = "row"; row.append(c); });
+      table.append(row);
+    }
+  }
+  // One bar per condition in a box of an SVG. Every bar carries its value, so the
+  // scale can change (multiply, then normalize) without tick labels to chase.
+  const fmt = v => v < 0.1 && v > 0 ? v.toFixed(4) : f3(v);
+  function conditionBars(layer, box, values, yMax, o = {}) {
+    layer.replaceChildren();
+    const col = box.w / 3, bw = Math.min(64, col * 0.5), base = box.y + box.h;
+    el("line", { x1: box.x, x2: box.x + box.w, y1: base, y2: base, stroke: "#6a7378" }, layer);
+    values.forEach((v, i) => {
+      const c = conditions[i], cx = box.x + col * (i + 0.5), h = box.h * Math.min(v, yMax) / yMax;
+      const r = el("rect", { x: cx - bw / 2, width: bw, y: base - h, height: Math.max(0, h), fill: c.fill }, layer);
+      el("title", {}, r, c.name + ": " + fmt(v));
+      el("text", { x: cx, y: base - h - 6, "text-anchor": "middle", class: "value-label" }, layer, fmt(v));
+      el("text", { x: cx, y: base + 18, "text-anchor": "middle", class: "tick" }, layer, c.name);
+      if (o.chips && o.chipOpacity > 0) el("text", { x: cx, y: base + 36, "text-anchor": "middle", class: "mark-label", fill: c.ink, opacity: o.chipOpacity }, layer, o.chips[i]);
+    });
+    el("text", { x: box.x, y: box.y - (o.note ? 28 : 10), class: "value-label" }, layer, "Bars add to " + fmt(sum(values)) + (o.note ? "," : ""));
+    if (o.note) el("text", { x: box.x, y: box.y - 10, class: "mark-label", fill: MIX.ink }, layer, o.note);
+  }
+
+  // ---------- Steps ----------
+  // Kimia's letters, as in Lec. 5: Y is the condition, X the sneeze count.
+  const KEY = "X: sneezes in an hour. Y: the patient's condition.";
+  const slides = [];
+
+  // 1. Split
+  slides.push({
+    tab: "Split", title: "How does each condition make a patient sneeze?", direction: "condition → sneezes",
+    premise: "Dr. Vera can't see a new patient's condition. Past patients' conditions were confirmed later, so their records can be sorted.",
+    problem: "All the past records on one chart can't tell a cold from flu.",
+    prompt: "Sort the records by condition. What does each group's chart look like?",
+    button: "Split by condition", again: "Split again",
+    narration: ["Each past record has a confirmed condition.", "Side by side, each bar is that condition's share of the whole room.", "Rescale each condition so that its own bars add to 1."],
+    figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul>',
+    state: { tint: 0, spread: 0, grow: 0, means: 0 },
+    build() {
+      const g = this.g = axes(this.svg, PMF_AXES), bars = el("g", {}, this.svg);
+      this.rects = ks.map(() => conditions.map(() => { const r = el("rect", {}, bars); el("title", {}, r); return r; }));
+      this.mix = ks.map(k => { const r = el("rect", { fill: MIX.fill }, bars); el("title", {}, r, "All patients, " + k + " sneezes: " + f3(pX[k])); return r; });
+      this.meanLayer = el("g", {}, this.svg);
+      for (const c of conditions) {
+        const x = g.x(c.mean);
+        el("line", { x1: x, x2: x, y1: g.pad.t - 4, y2: g.pad.t + g.plotH, stroke: MEAN_INK, "stroke-width": 1.5, "stroke-dasharray": "5 4" }, this.meanLayer);
+        el("text", { x, y: g.pad.t - 10, "text-anchor": "middle", class: "mark-label", fill: c.ink }, this.meanLayer, c.name + " " + f1(c.mean));
+      }
+    },
+    paint() {
+      const { tint, spread, grow, means } = this.state, g = this.g;
+      const full = g.slot * 0.78, gap = 2, each = (full - 2 * gap) / 3;
+      for (const k of ks) {
+        let base = 0;
+        conditions.forEach((c, i) => {
+          const r = this.rects[k][i], stacked = c.prior * c.pmf[k];
+          const p = lerp(stacked, c.pmf[k], grow), bottom = lerp(base, 0, spread);
+          r.setAttribute("x", lerp(g.x(k) - full / 2, g.x(k) - full / 2 + i * (each + gap), spread));
+          r.setAttribute("width", lerp(full, each, spread));
+          r.setAttribute("y", g.y(bottom + p));
+          r.setAttribute("height", Math.max(0, g.h(p)));
+          r.setAttribute("fill", blend(MIX.fill, c.fill, tint));
+          r.firstChild.textContent = grow < 1 ? "All patients, " + k + " sneezes: " + f3(pX[k]) : c.name + ", " + k + " sneezes: " + f3(c.pmf[k]);
+          base += stacked;
+        });
+        const m = this.mix[k];
+        m.setAttribute("x", g.x(k) - full / 2); m.setAttribute("width", full);
+        m.setAttribute("y", g.y(pX[k])); m.setAttribute("height", g.h(pX[k]));
+        m.setAttribute("opacity", spread > 0 ? 0 : 1 - tint);
+        m.style.pointerEvents = tint > 0 || spread > 0 ? "none" : "auto";
+      }
+      this.meanLayer.setAttribute("opacity", means);
+    },
+    view(after) {
+      Object.assign(this.state, after ? { tint: 1, spread: 1, grow: 1, means: 1 } : { tint: 0, spread: 0, grow: 0, means: 0 });
+      legend(this.q(".legend"), after ? conditions : [{ name: "All patients", fill: MIX.fill }],
+        after ? "Bars at each count read healthy, cold, flu from left to right. Dashed lines mark each condition's mean." : null);
+      dataTable(this.table, "Probability of each sneeze count",
+        after ? ["Sneezes", ...conditions.map(c => c.name)] : ["Sneezes", "All patients"],
+        after ? [...ks.map(k => [k, ...conditions.map(c => f3(c.pmf[k]))]), ["Mean", ...conditions.map(c => f1(c.mean))]] : ks.map(k => [k, f3(pX[k])]));
+      this.svg.setAttribute("aria-label", after
+        ? "The same axes, split by condition. Healthy peaks at 1 sneeze with mean 1. Cold peaks at 4 with mean 4. Flu peaks at 8 with mean 8. Each condition's bars add to 1."
+        : "Bar chart of sneezes in an hour for all patients, conditions unknown. Highest at 1 sneeze (0.281) and 0 sneezes (0.246), falling to 0.005 at 10.");
+    },
+    async play() {
+      legend(this.q(".legend"), conditions, "Bars at each count read healthy, cold, flu from left to right.");
+      this.say(this.narration[0]);
+      await animate(700, t => this.set({ tint: t }));
+      await wait(300);
+      this.say(this.narration[1]);
+      await animate(900, t => this.set({ spread: t }));
+      await wait(700);
+      this.say(this.narration[2]);
+      await animate(1000, t => this.set({ grow: t }));
+      await animate(350, t => this.set({ means: t }));
+    },
+    changed: "Fix the condition, and the sneeze count has an ordinary PMF with its own mean: about 1 for a healthy patient, 4 for a cold, 8 for flu.",
+    key: "Y is the patient's condition, which Dr. Vera can't see. X is the number of sneezes in an hour, which Dr. Vera can count.",
+    notes: () => `<p>Fix the condition at Y = y, and X has an ordinary PMF, the conditional PMF p<sub>X|Y</sub>(x | y). Its bars add to 1. There is one for each condition.</p>
+      <p>Its mean is the conditional expectation E[X | Y = y] = Σ<sub>x</sub> x p<sub>X|Y</sub>(x | y): ${conditions.map(c => f1(c.mean) + " for " + c.name.toLowerCase()).join(", ").replace(/, (?=[^,]*$)/, ", and ")}.</p>`,
+  });
+
+  // 2. Weight
+  slides.push({
+    tab: "Weight", title: "What does the whole waiting room look like?", direction: "condition → sneezes",
+    problem: "Each condition's chart has total mass 1. Stacked as they are, every group gets the same weight, so flu counts as much as healthy.",
+    prompt: "Most patients are healthy and flu is rare. How should the stack change?",
+    button: "Weight each by how common it is", again: "Weight again",
+    narration: ["Scale healthy by 0.70, cold by 0.25 and flu by 0.05."],
+    figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul><table class="readout"></table>',
+    state: { w: 0 },
+    build() {
+      const g = this.g = axes(this.svg, PMF_AXES), full = g.slot * 0.78;
+      const bars = el("g", {}, this.svg);
+      this.rects = ks.map(() => conditions.map(() => { const r = el("rect", {}, bars); el("title", {}, r); return r; }));
+      this.outline = el("g", {}, this.svg);
+      ks.forEach(k => el("rect", { x: g.x(k) - full / 2, width: full, y: g.y(pX[k]), height: g.h(pX[k]), fill: "none", stroke: MIX.fill, "stroke-width": 2.5 }, this.outline));
+    },
+    paint() {
+      const { w } = this.state, g = this.g, full = g.slot * 0.78;
+      for (const k of ks) {
+        let base = 0;
+        conditions.forEach((c, i) => {
+          const r = this.rects[k][i], p = c.pmf[k] * lerp(1, c.prior, w);
+          r.setAttribute("x", g.x(k) - full / 2); r.setAttribute("width", full);
+          r.setAttribute("y", g.y(base + p)); r.setAttribute("height", Math.max(0, g.h(p)));
+          r.setAttribute("fill", c.fill);
+          r.firstChild.textContent = c.name + " part at " + k + " sneezes: " + f3(p);
+          base += p;
+        });
+      }
+      this.outline.setAttribute("opacity", w > 0.98 ? 1 : 0);
+      const totals = conditions.map(c => lerp(1, c.prior, w));
+      this.q(".readout").innerHTML = "<thead><tr><th scope='col'>Condition</th><th scope='col'>Total of its bars</th></tr></thead><tbody>" +
+        conditions.map((c, i) => `<tr><th scope='row'>${c.name}</th><td>${f2(totals[i])}</td></tr>`).join("") +
+        `<tr class="live"><th scope='row'>All bars together</th><td>${f2(sum(totals))}</td></tr></tbody>`;
+    },
+    view(after) {
+      this.state.w = after ? 1 : 0;
+      legend(this.q(".legend"), conditions, "Each bar stacks healthy at the bottom, then cold, then flu." + (after ? " The purple outline is the waiting room's chart." : ""));
+      dataTable(this.table, "Stacked parts at each sneeze count",
+        ["Sneezes", ...conditions.map(c => c.name), "Stack"],
+        ks.map(k => { const parts = conditions.map(c => c.pmf[k] * (after ? c.prior : 1)); return [k, ...parts.map(f3), f3(sum(parts))]; }));
+      this.svg.setAttribute("aria-label", after
+        ? "Each condition's bars scaled by how common it is: healthy 0.70, cold 0.25, flu 0.05. The stacks now trace the waiting room's chart, and all bars together add to 1."
+        : "The three conditional charts stacked as they are. Each condition's bars add to 1, so all bars together add to 3, and flu's bars weigh as much in total as healthy's.");
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(1400, t => this.set({ w: t }));
+    },
+    changed: "The waiting room's chart is the three charts blended by how common each condition is. That is the total probability theorem.",
+    notes: () => {
+      const parts = conditions.map(c => c.prior.toFixed(2) + " × " + f3(c.pmf[OBSERVED_K]));
+      return `<p>Total probability theorem: p<sub>X</sub>(x) = Σ<sub>y</sub> p<sub>Y</sub>(y) p<sub>X|Y</sub>(x | y).</p>
+      <p>At x = ${OBSERVED_K}: p<sub>X</sub>(${OBSERVED_K}) = ${parts.join(" + ")} = ${f3(pX[OBSERVED_K])}.</p>`;
+    },
+  });
+
+  // 3. Average
+  slides.push({
+    tab: "Average", title: "How many sneezes should Dr. Vera expect from the room today?", direction: "condition → sneezes",
+    problem: "Averaging the three means gives " + f2(plainMean) + ". That weights every group the same, the mistake from step 2.",
+    prompt: "Which weights belong on the three means?",
+    button: "Weight the means", again: "Weight again",
+    narration: ["Give each mean the weight of its condition: 0.70, 0.25 and 0.05."],
+    figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul><p class="formula"></p>',
+    state: { m: 0 },
+    build() {
+      const g = this.g = axes(this.svg, Object.assign({}, PMF_AXES, { height: 350, pad: { t: 56 } }));
+      const full = g.slot * 0.78;
+      ks.forEach(k => { const r = el("rect", { x: g.x(k) - full / 2, width: full, y: g.y(pX[k]), height: g.h(pX[k]), fill: MIX.fill, opacity: 0.85 }, this.svg); el("title", {}, r, "All patients, " + k + " sneezes: " + f3(pX[k])); });
+      for (const c of conditions) {
+        const x = g.x(c.mean);
+        el("line", { x1: x, x2: x, y1: g.pad.t + 18, y2: g.pad.t + g.plotH, stroke: c.fill, "stroke-width": 2, "stroke-dasharray": "4 4" }, this.svg);
+      }
+      this.markerLine = el("line", { y1: g.pad.t - 22, y2: g.pad.t + g.plotH, stroke: MEAN_INK, "stroke-width": 2.5 }, this.svg);
+      this.markerText = el("text", { y: g.pad.t - 30, "text-anchor": "middle", class: "value-label" }, this.svg);
+      for (const c of conditions) el("text", { x: g.x(c.mean), y: g.pad.t + 12, "text-anchor": "middle", class: "mark-label", fill: c.ink }, this.svg, c.name + " " + f1(c.mean));
+    },
+    paint() {
+      const v = lerp(plainMean, weightedMean, this.state.m), x = this.g.x(v);
+      this.markerLine.setAttribute("x1", x); this.markerLine.setAttribute("x2", x);
+      this.markerText.setAttribute("x", Math.min(this.g.W - 90, Math.max(90, x)));
+      this.markerText.textContent = (this.state.m < 1 ? "Plain average " : "Weighted average ") + f2(v);
+    },
+    view(after) {
+      this.state.m = after ? 1 : 0;
+      legend(this.q(".legend"), [{ name: "The waiting room's chart", fill: MIX.fill }], "Dashed lines mark each condition's mean. The solid line is the average being tested.");
+      this.q(".formula").textContent = after
+        ? conditions.map(c => c.prior.toFixed(2) + " × " + f1(c.mean)).join(" + ") + " = " + f2(weightedMean)
+        : "(" + conditions.map(c => f1(c.mean)).join(" + ") + ") ÷ 3 = " + f2(plainMean);
+      dataTable(this.table, "Means", ["Quantity", "Value"], [
+        ...conditions.map(c => [c.name + " mean", f1(c.mean)]),
+        ["Plain average of the three", f2(plainMean)],
+        ["Weighted by how common each is", f2(weightedMean)],
+        ["Mean of the waiting room's chart", f2(EX)],
+      ]);
+      this.svg.setAttribute("aria-label", after
+        ? "The solid line sits at 2.10, the balance point of the waiting room's chart, between the healthy mean 1 and the cold mean 4."
+        : "The waiting room's chart, heaviest at 0 to 2 sneezes, with the three condition means at 1, 4 and 8. A solid line at 4.33, the plain average of the means, sits to the right of most of the chart.");
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(1400, t => this.set({ m: t }));
+    },
+    changed: "The overall mean is the conditional means blended by the same weights. It lands on the waiting room chart's balance point, " + f2(EX) + ". That is the total expectation theorem.",
+    notes: () => `<p>Total expectation theorem: E[X] = Σ<sub>y</sub> p<sub>Y</sub>(y) E[X | Y = y].</p>
+      <p>Here E[X] = ${conditions.map(c => c.prior.toFixed(2) + " × " + f1(c.mean)).join(" + ")} = ${f2(weightedMean)}. Computing Σ<sub>x</sub> x p<sub>X</sub>(x) from the chart directly gives the same ${f2(EX)}.</p>`,
+  });
+
+  // 4. Pair
+  slides.push({
+    tab: "Pair", title: "Two patients, one window: what happens to their total?", key: "X₁: the cold patient's sneezes. X₂: the flu patient's sneezes.", direction: "Two patients, conditions known",
+    premise: "A patient with a cold and a patient with flu sit by the same dusty window. In this clinic toy, one random draw sets both counts: one number from 0 to 1, read through each patient's own chart.",
+    problem: "The variance of their total is " + f2(dep.variance) + ", not " + f1(P1.variance) + " + " + f1(P2.variance) + ".",
+    prompt: "What would make each patient's count tell you nothing about the other's?",
+    button: "Seat them in different rooms", buttonSub: "each gets their own draw", again: "Seat them again",
+    narration: [
+      "One draw sets both counts, so every pair lands on the narrow band.",
+      "In different rooms, each patient gets their own draw. The pairs leave the band.",
+      "Each patient's own chart stays the same. Only the pairing changes.",
+    ],
+    figure: '<svg class="chart" role="img"></svg><p class="small-line">Darker squares are more likely pairs of counts.</p><div class="scroll"><table class="readout"></table></div>',
+    state: { m: 0 },
+    build() {
+      const svg = this.svg, W = Math.max(300, Math.round(svg.getBoundingClientRect().width));
+      const padL = 60, padB = 52, padT = 62;
+      const cell = Math.min(26, (W - padL - 12) / (N + 1)), H = padT + cell * (N + 1) + padB;
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("height", H); svg.replaceChildren();
+      const x0 = padL, y0 = padT + cell * (N + 1);
+      this.max = Math.max(...jointDep.flat(), ...jointInd.flat());
+      this.cells = ks.map(a => ks.map(b => {
+        el("rect", { x: x0 + a * cell, y: y0 - (b + 1) * cell, width: cell - 1, height: cell - 1, fill: "#f1f2ee" }, svg);
+        const r = el("rect", { x: x0 + a * cell, y: y0 - (b + 1) * cell, width: cell - 1, height: cell - 1, fill: MIX.fill }, svg);
+        el("title", {}, r); return r;
+      }));
+      ks.forEach(k => {
+        el("text", { x: x0 + (k + 0.5) * cell, y: y0 + 16, "text-anchor": "middle", class: "tick" }, svg, k);
+        el("text", { x: x0 - 6, y: y0 - (k + 0.5) * cell + 4, "text-anchor": "end", class: "tick" }, svg, k);
+      });
+      el("text", { x: x0 + cell * (N + 1) / 2, y: H - 10, "text-anchor": "middle", class: "axis-label" }, svg, "Cold patient's sneezes, X₁");
+      const my = padT + cell * (N + 1) / 2;
+      el("text", { x: 14, y: my, "text-anchor": "middle", class: "axis-label", transform: "rotate(-90 14 " + my + ")" }, svg, "Flu patient's sneezes, X₂");
+      this.geo = { x0, y0, cell, sw: cell * (N + 1) };
+      this.over = el("g", {}, svg);
+    },
+    // The draw strips, markers and landed pairs, drawn over the joint table.
+    drawOver() {
+      const { x0, y0, cell, sw } = this.geo, A = this.anim, o = this.over;
+      o.replaceChildren();
+      const strips = A.mode === "shared" ? [["One draw for both patients, from 0 to 1", 16]] : [["Cold patient's draw, from 0 to 1", 16], ["Flu patient's draw, from 0 to 1", 44]];
+      strips.forEach(([label, y], i) => {
+        el("text", { x: x0, y: y - 4, class: "tick" }, o, label);
+        el("rect", { x: x0, y, width: sw, height: 8, rx: 4, fill: "#e6e9e6", stroke: "#9aa5a3" }, o);
+        const u = A.marks[i];
+        if (u !== undefined) el("path", { d: `M${x0 + u * sw} ${y + 9} l-6 -11 h12 z`, fill: "#1d292b" }, o);
+      });
+      const at = ([a, b]) => [x0 + (a + 0.5) * cell, y0 - (b + 0.5) * cell];
+      for (const d of A.dots) { const [cx, cy] = at(d); el("circle", { cx, cy, r: 5, fill: "#1d292b", stroke: "#fff", "stroke-width": 1.5 }, o); }
+      if (A.fly) {
+        const [tx, ty] = at(A.fly.to);
+        el("circle", { cx: lerp(A.fly.from[0], tx, A.fly.t), cy: lerp(A.fly.from[1], ty, A.fly.t), r: 6, fill: "#1d292b", stroke: "#fff", "stroke-width": 1.5 }, o);
+      }
+    },
+    paint() {
+      const m = this.state.m;
+      if (this.geo) this.drawOver();
+      ks.forEach(a => ks.forEach(b => {
+        const v = lerp(jointDep[a][b], jointInd[a][b], m), r = this.cells[a][b];
+        r.setAttribute("opacity", Math.sqrt(v / this.max));
+        r.firstChild.textContent = "X₁ = " + a + ", X₂ = " + b + ": " + v.toFixed(4);
+      }));
+      // The separate-room column appears only once the reveal has finished.
+      const rooms = m >= 1;
+      const row = (label, d, i, ref) => `<tr><th scope="row">${label}</th><td class="${rooms ? "" : "live"}">${d}</td>${rooms ? `<td class="live">${i}</td>` : ""}<td>${ref}</td></tr>`;
+      this.q(".readout").innerHTML = `<thead><tr><th scope="col">Quantity</th><th scope="col">Same window</th>${rooms ? '<th scope="col">Different rooms</th>' : ""}<th scope="col">From each patient alone</th></tr></thead><tbody>
+        ${row("E[X₁ + X₂]", f2(dep.mean), f2(ind.mean), f1(P1.mean) + " + " + f1(P2.mean) + " = " + f2(P1.mean + P2.mean))}
+        ${row("Var(X₁ + X₂)", f2(dep.variance), f2(ind.variance), f1(P1.variance) + " + " + f1(P2.variance) + " = " + f2(P1.variance + P2.variance))}
+        ${row("E[X₁X₂]", f2(dep.product), f2(ind.product), f1(P1.mean) + " × " + f1(P2.mean) + " = " + f2(P1.mean * P2.mean))}</tbody>`;
+    },
+    view(after) {
+      this.state.m = after ? 1 : 0;
+      this.anim = { mode: after ? "separate" : "shared", marks: [], dots: [], fly: null };
+      const J = after ? jointInd : jointDep;
+      dataTable(this.table, "Joint probabilities, rows X₁, columns X₂", ["X₁ \\ X₂", ...ks],
+        ks.map(a => [a, ...ks.map(b => J[a][b] < 5e-5 ? "0" : J[a][b].toFixed(4))]));
+      this.svg.setAttribute("aria-label", after
+        ? "Each patient has their own draw strip. Joint table for separate rooms: every square is the product of the two patients' own probabilities. The mass spreads into a block around a cold count of 4 and a flu count of 8."
+        : "One draw strip feeds both patients. Joint table for the shared window: the mass sits along a narrow rising band, so a high cold count goes with a high flu count. Most squares are empty.");
+    },
+    async play() {
+      const A = this.anim, { x0, sw } = this.geo;
+      const drop = async (marks, to, fromY) => {
+        A.marks = marks;
+        A.fly = { from: [x0 + sw * sum(marks) / marks.length, fromY], to, t: 0 };
+        await animate(380, t => { A.fly.t = t; this.drawOver(); });
+        A.fly = null; A.dots.push(to); this.drawOver();
+        await wait(100);
+      };
+      this.say(this.narration[0]);
+      for (const [k, u] of SHARED_US.entries()) await drop([u], sharedDraws[k], 24);
+      await wait(400);
+      this.say(this.narration[1]);
+      Object.assign(A, { mode: "separate", marks: [], dots: [] }); this.drawOver();
+      await wait(300);
+      for (const [k, uv] of SEPARATE_US.entries()) await drop(uv, separateDraws[k], 52);
+      await wait(400);
+      this.say(this.narration[2]);
+      await animate(1200, t => this.set({ m: t }));
+    },
+    changed: "Dr. Vera: “The means add in both rooms. In separate rooms, the counts are independent, so the variances add and the expected product is " + f1(ind.product) + ".”",
+    notes: () => `<p>X₁ and X₂ are independent when p<sub>X₁,X₂</sub>(a, b) = p<sub>X₁</sub>(a) p<sub>X₂</sub>(b) for every a and b: the joint table is the product of the two patients' own PMFs.</p>
+      <p>For independent X₁ and X₂, E[X₁X₂] = E[X₁] E[X₂] and Var(X₁ + X₂) = Var(X₁) + Var(X₂). E[X₁ + X₂] = E[X₁] + E[X₂] holds by the shared window too.</p>`,
+  });
+
+  // 5. Diagnose
+  slides.push({
+    tab: "Diagnose", title: "What's wrong with a patient who sneezes 7 times?", direction: "sneezes → condition",
+    problem: "A patient sneezes 7 times, close to flu's average of 8. Judged by fit alone, flu wins.",
+    prompt: "Flu fits best. What has this left out?",
+    button: "Weigh by how common each condition is", again: "Weigh again",
+    figure: '<svg class="chart" role="img"></svg><p class="small-line caption"></p>',
+    state: { chips: 0, m: 0, n: 0 },
+    narration: [
+      "Flu is 5 patients in 100. A cold is 25 in 100.",
+      "Multiply each fit by how common the condition is.",
+      "Divide each bar by their total, " + f3(pX[OBSERVED_K]) + ", the waiting room's bar at 7. Now the bars add to 1.",
+    ],
+    build() {
+      const svg = this.svg, W = Math.max(300, Math.round(svg.getBoundingClientRect().width)), H = 270;
+      svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("height", H); svg.replaceChildren();
+      this.box = { x: 8, y: 56, w: W - 16, h: H - 56 - 48 };
+      this.layer = el("g", {}, svg);
+    },
+    paint() {
+      const { chips, m, n } = this.state;
+      const values = n > 0 ? diagProducts.map((v, i) => lerp(v, posterior7[i], n)) : fit.map((v, i) => lerp(v, diagProducts[i], m));
+      // Once the bars are multiplied, their total is named as the waiting room's bar at 7 (step 2).
+      conditionBars(this.layer, this.box, values, lerp(0.25, 1, n), { chips: conditions.map(c => "× " + c.prior.toFixed(2)), chipOpacity: n > 0 ? 1 - n : chips,
+        note: m >= 1 && n < 1 ? "the waiting room's bar at 7, from step 2" : "" });
+    },
+    view(after) {
+      Object.assign(this.state, after ? { chips: 0, m: 1, n: 1 } : { chips: 0, m: 0, n: 0 });
+      this.q(".caption").textContent = after
+        ? "Each bar is now the condition's chance given 7 sneezes."
+        : "Fit: how likely 7 sneezes is under each condition.";
+      const head = ["Condition", "Fit p(7 | y)"];
+      dataTable(this.table, "Bayes' rule at 7 sneezes", after ? [...head, "How common", "Common × fit", "Given 7 sneezes"] : head,
+        conditions.map((c, i) => after ? [c.name, f3(fit[i]), c.prior.toFixed(2), diagProducts[i].toFixed(4), f3(posterior7[i])] : [c.name, f3(fit[i])]));
+      this.svg.setAttribute("aria-label", (after
+        ? "Given 7 sneezes: healthy " + f3(posterior7[0]) + ", cold " + f3(posterior7[1]) + ", flu " + f3(posterior7[2]) + ". Cold edges out flu."
+        : "Fit at 7 sneezes: healthy " + f3(fit[0]) + ", cold " + f3(fit[1]) + ", flu " + f3(fit[2]) + ". Flu fits far better than cold."));
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(500, t => this.set({ chips: t }));
+      await wait(500);
+      this.say(this.narration[1]);
+      await animate(1100, t => this.set({ m: t }));
+      await wait(900);
+      this.say(this.narration[2]);
+      await animate(1100, t => this.set({ n: t }));
+    },
+    changed: "Bayes' rule weighs how well each condition fits by how common it is. Cold edges out flu, " + f3(posterior7[1]) + " to " + f3(posterior7[2]) + ". A rare cause needs much stronger evidence.",
+    small: "If flu were " + pct(fluThreshold) + " of patients instead of 5%, flu would win.",
+    notes: () => `<p>Bayes' rule: p<sub>Y|X</sub>(y | x) = p<sub>Y</sub>(y) p<sub>X|Y</sub>(x | y) / p<sub>X</sub>(x).</p>
+      <p>The denominator is the waiting room's bar at 7: p<sub>X</sub>(7) = ${f3(pX[OBSERVED_K])}, the same total probability as in step 2.</p>
+      <p>The ${pct(fluThreshold)} cutoff keeps healthy and cold in their 70 : 25 ratio as flu grows.</p>`,
+  });
+
+  // 6. Thermometer
+  slides.push({
+    tab: "Thermometer", title: "Can a thermometer break the tie?", key: KEY + " T: the patient's temperature.", direction: "sneezes and temperature → condition",
+    premise: "In this clinic model, once you know the condition, the temperature tells you nothing more about the sneeze count.",
+    problem: "Seven sneezes left cold and flu nearly tied. Which condition makes a temperature of 38.2 °C more likely?",
+    prompt: "A temperature can take any value, so no single value has a probability above zero. How do you weigh 38.2 °C?",
+    button: "Weigh by the temperature's density", again: "Weigh again",
+    figure: '<svg class="chart" role="img"></svg><p class="small-line caption"></p>',
+    state: { read: 0, feed: 0, m: 0, n: 0 },
+    narration: [
+      "Read each condition's density at 38.2 °C.",
+      "Carry each density down to its condition's bar and multiply.",
+      "Divide each bar by their total, " + f3(sum(tempWeighted)) + ". Now the bars add to 1.",
+    ],
+    build() {
+      const svg = this.svg, TOP = 214;
+      const g = this.gt = axes(svg, { height: TOP, xMin: 35.5, xMax: 40, yMax: 1.15, yTicks: [0, 0.5, 1], xTicks: [36, 37, 38, 39, 40], xLabel: "Temperature (°C)", yLabel: "Density", pad: { t: 30, b: 46 } });
+      const H = TOP + 220;
+      svg.setAttribute("viewBox", "0 0 " + g.W + " " + H); svg.setAttribute("height", H);
+      for (const c of conditions) {
+        let d = "";
+        for (let i = 0; i <= 200; i++) { const t = 35.5 + 4.5 * i / 200; d += (i ? "L" : "M") + g.x(t).toFixed(1) + " " + g.y(normalPdf(t, c.mu, c.sd)).toFixed(1); }
+        el("path", { d, fill: "none", stroke: c.fill, "stroke-width": 2.5 }, svg);
+        // Name each curve at its peak, so color is never the only key.
+        el("text", { x: g.x(c.mu) + (c.key === "flu" ? 14 : c.key === "cold" ? -14 : 0), y: g.y(normalPdf(c.mu, c.mu, c.sd)) - 7, "text-anchor": c.key === "flu" ? "start" : c.key === "cold" ? "end" : "middle", class: "mark-label", fill: c.ink }, svg, c.name);
+      }
+      this.readLayer = el("g", {}, svg);
+      const x = g.x(TEMP);
+      el("line", { x1: x, x2: x, y1: g.pad.t - 8, y2: g.pad.t + g.plotH, stroke: MEAN_INK, "stroke-width": 1.5, "stroke-dasharray": "5 4" }, this.readLayer);
+      el("text", { x, y: g.pad.t - 14, "text-anchor": "middle", class: "value-label" }, this.readLayer, "38.2 °C");
+      conditions.forEach((c, i) => {
+        const cy = g.y(tempDensity[i]);
+        el("circle", { cx: x, cy, r: 5, fill: c.fill, stroke: "#fff", "stroke-width": 1.5 }, this.readLayer);
+        const left = i === 1;
+        el("text", { x: x + (left ? -9 : 9), y: cy + (i === 0 ? -8 : 4), "text-anchor": left ? "end" : "start", class: "mark-label", fill: c.ink }, this.readLayer, f2(tempDensity[i]));
+      });
+      this.box = { x: 8, y: TOP + 34, w: g.W - 16, h: 220 - 34 - 48 };
+      this.postLayer = el("g", {}, svg);
+      this.dropLayer = el("g", {}, svg);
+    },
+    paint() {
+      const { read, feed, m, n } = this.state, g = this.gt, box = this.box;
+      this.readLayer.setAttribute("opacity", read);
+      const values = n > 0 ? tempWeighted.map((v, i) => lerp(v, posteriorTemp[i], n)) : posterior7.map((v, i) => lerp(v, tempWeighted[i], m));
+      conditionBars(this.postLayer, box, values, 1, { chips: tempDensity.map(d => "× " + f2(d)), chipOpacity: n > 0 ? 1 - n : (feed >= 1 ? 1 : 0) });
+      // Each density reading travels from the 38.2 °C line to its own bar.
+      this.dropLayer.replaceChildren();
+      if (feed > 0 && feed < 1) conditions.forEach((c, i) => {
+        const x0 = g.x(TEMP), y0 = g.y(tempDensity[i]);
+        const x1 = box.x + box.w / 3 * (i + 0.5), y1 = box.y + box.h + 30;
+        el("circle", { cx: lerp(x0, x1, feed), cy: lerp(y0, y1, feed), r: 6, fill: c.fill, stroke: "#fff", "stroke-width": 1.5 }, this.dropLayer);
+      });
+    },
+    view(after) {
+      Object.assign(this.state, after ? { read: 1, feed: 1, m: 1, n: 1 } : { read: 0, feed: 0, m: 0, n: 0 });
+      this.q(".caption").textContent = after
+        ? "Curves: each condition's temperature density. Bars: each condition's chance given 7 sneezes and 38.2 °C."
+        : "Curves: each condition's temperature density. Bars: each condition's chance given 7 sneezes, from step 5, before the thermometer.";
+      const head = ["Condition", "Given 7 sneezes"];
+      dataTable(this.table, "Weighing the temperature", after ? [...head, "Density at 38.2 °C", "Product", "Given both"] : head,
+        conditions.map((c, i) => after ? [c.name, f3(posterior7[i]), f3(tempDensity[i]), tempWeighted[i].toFixed(4), f3(posteriorTemp[i])] : [c.name, f3(posterior7[i])]));
+      this.svg.setAttribute("aria-label", "Top: temperature densities, healthy centered at 36.8 °C, cold at 37.5 °C, flu at 38.5 °C." +
+        (after ? " At 38.2 °C the densities are healthy " + f3(tempDensity[0]) + ", cold " + f3(tempDensity[1]) + ", flu " + f3(tempDensity[2]) + ". Bottom: given 7 sneezes and 38.2 °C, cold " + f3(posteriorTemp[1]) + ", flu " + f3(posteriorTemp[2]) + "."
+          : " Bottom: given 7 sneezes, cold " + f3(posterior7[1]) + ", flu " + f3(posterior7[2]) + "."));
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(600, t => this.set({ read: t }));
+      await wait(500);
+      this.say(this.narration[1]);
+      await animate(900, t => this.set({ feed: t }));
+      this.set({ feed: 1 });
+      await animate(1000, t => this.set({ m: t }));
+      await wait(800);
+      this.say(this.narration[2]);
+      await animate(1000, t => this.set({ n: t }));
+    },
+    changed: "A continuous reading enters Bayes' rule through its density. At 38.2 °C, flu's density is more than twice cold's, so the thermometer breaks the tie toward flu.",
+    notes: () => `<p>For a continuous reading, Bayes' rule uses the density: p<sub>Y|X,T</sub>(y | 7, t) = p<sub>Y|X</sub>(y | 7) f<sub>T|Y</sub>(t | y) / Σ<sub>y′</sub> p<sub>Y|X</sub>(y′ | 7) f<sub>T|Y</sub>(t | y′).</p>
+      <p>The seven-sneeze answer plays the role of the prior. Multiplying by f<sub>T|Y</sub>(t | y) alone is allowed because, in this model, the temperature tells nothing more about the sneeze count once the condition is known.</p>`,
+  });
+
+  // ---------- Recap ----------
+  const recap = {
+    tab: "Recap", title: "Forward and backward",
+    body: `<p class="problem">Forward and backward used the same charts and the same prior.</p>
+      <div class="recap">
+        <div><h3>Forward: condition → sneezes</h3><ol>
+          <li>Split. Fix the condition: a conditional PMF and its mean.</li>
+          <li>Weight. Blend the PMFs by how common each condition is: total probability.</li>
+          <li>Average. Blend the means the same way: total expectation.</li></ol></div>
+        <div><h3>Backward: observations → condition</h3><ol start="5">
+          <li>Diagnose. Weigh fit by how common: Bayes' rule, with the waiting room's chart as the denominator.</li>
+          <li>Thermometer. A continuous reading weighs in through its density.</li></ol></div>
+        <div class="aside"><h3>Separately: two patients</h3><ol start="4"><li>Pair. When the joint PMF is a product, the variances add and the expected product splits. The means add either way.</li></ol></div>
+      </div>`,
+  };
+
+  // ---------- Build the page ----------
+  const tabsEl = document.getElementById("tabs"), panelsEl = document.getElementById("panels");
+  const all = [...slides, recap];
+  all.forEach((s, i) => {
+    const tone = i < slides.length ? "t" + (i + 1) : "recap";
+    const tab = html("button", { type: "button", className: "step", id: "tab-" + i });
+    tab.setAttribute("role", "tab"); tab.setAttribute("aria-controls", "panel-" + i); tab.dataset.tone = tone;
+    tab.innerHTML = "<b>" + (i < slides.length ? i + 1 : "✓") + "</b>" + s.tab;
+    tabsEl.append(tab);
+    const panel = html("section", { className: s === recap ? "stage" : "stage fstage", id: "panel-" + i });
+    panel.setAttribute("role", "tabpanel"); panel.setAttribute("aria-labelledby", "title-" + i); panel.dataset.tone = tone;
+    panel.hidden = true;
+    const kicker = `<p class="kicker">${i < slides.length ? i + 1 + " · " : ""}${s.tab}${s.direction ? `<span class="how">${s.direction}</span>` : ""}</p>`;
+    panel.innerHTML = s === recap
+      ? `${kicker}<h2 id="title-${i}" tabindex="-1">${s.title}</h2>${s.body}`
+      : `<div class="f-head">${kicker}<h2 id="title-${i}" tabindex="-1">${s.title}</h2></div>
+        <div class="f-left">
+          <figure class="f-visual">${s.figure}</figure>
+        </div>
+        <div class="f-right">
+          <div class="f-text">${s.premise ? `<p class="premise">${s.premise}</p>` : ""}<p class="problem">${s.problem}</p><p>${s.prompt}</p></div>
+          <div class="controls f-controls"><button type="button" class="go run"></button>
+            <div class="controls pair" role="group" aria-label="End states" hidden><button type="button" class="again before" aria-pressed="true">Before</button><button type="button" class="again after" aria-pressed="false">After</button></div></div>
+          <div class="f-more">
+            <details class="notes reserve"><summary>Dr. Vera's notes</summary><div class="notes-body"></div></details>
+            <details><summary>Read the chart as a table</summary><div class="scroll"><table class="data"></table></div></details>
+          </div>
+        </div>
+        <div class="changed f-changed reserve"><span class="head">What changed</span><p class="result"></p>${s.small ? '<p class="small"></p>' : ""}</div>
+        <p class="sr-only" role="status"></p>`;
+    panelsEl.append(panel);
+    s.panel = panel; s.tabEl = tab;
+  });
+
+  for (const s of slides) {
+    const p = s.panel;
+    s.q = sel => p.querySelector(sel);
+    s.svg = p.querySelector("svg.chart");
+    s.table = p.querySelector("table.data");
+    s.running = false; s.width = 0; s.after = false;
+    s.set = patch => { Object.assign(s.state, patch); s.paint(); };
+    s.say = text => { s.q(".result").textContent = text; s.q(".changed .head").textContent = "Now"; s.q(".changed").classList.remove("reserve"); };
+    s.render = () => { s.build(); s.paint(); if (!s.running) s.reserve(); };
+    // Hold the result line at its tallest text, and the panel at its taller end state,
+    // so the action never moves and the iframe height does not change on reveal.
+    s.reserve = () => {
+      const result = s.q(".result"), box = s.q(".changed"), keep = result.textContent;
+      box.style.minHeight = "";
+      let tallest = 0;
+      const small = s.q(".small");
+      for (const text of [s.changed, ...(s.narration || [])]) {
+        result.textContent = text; if (small) small.textContent = text === s.changed ? s.small : "";
+        tallest = Math.max(tallest, box.offsetHeight);
+      }
+      if (small) small.textContent = "";
+      result.textContent = keep;
+      box.style.minHeight = tallest + "px";
+      const run = s.q(".run"), label = run.innerHTML, controls = s.q(".controls");
+      controls.style.minHeight = "";
+      let controlHeight = 0;
+      for (const after of [false, true]) { s.label(after); controlHeight = Math.max(controlHeight, controls.offsetHeight); }
+      run.innerHTML = label;
+      controls.style.minHeight = controlHeight + "px";
+      const after = s.after, openTables = [...s.panel.querySelectorAll("details")].map(d => d.open);
+      s.panel.querySelectorAll("details").forEach(d => { d.open = false; });
+      s.panel.style.minHeight = "";
+      let panel = 0;
+      for (const state of [!after, after]) { s.show(state); panel = Math.max(panel, s.panel.offsetHeight); }
+      s.panel.querySelectorAll("details").forEach((d, i) => { d.open = openTables[i]; });
+      s.panel.style.minHeight = panel + "px";
+    };
+    s.show = after => {
+      s.after = after;
+      s.view(after);
+      if (s.width) s.paint();
+      s.q(".result").textContent = after ? s.changed : "";
+      s.q(".changed .head").textContent = "What changed";
+      s.q(".changed").classList.toggle("reserve", !after);
+      const small = s.q(".small");
+      if (small) small.textContent = after ? s.small : "";
+      // The notes disclosure keeps its place before the reveal, so nothing below it moves.
+      const notes = s.q(".notes");
+      notes.classList.toggle("reserve", !after);
+      if (!after) notes.open = false;
+      s.q(".notes-body").innerHTML = after ? '<p class="key">' + (s.key || KEY) + "</p>" + s.notes() : "";
+      s.q(".before").setAttribute("aria-pressed", String(!after));
+      s.q(".after").setAttribute("aria-pressed", String(after));
+      s.label(after);
+    };
+    s.label = after => { s.q(".run").innerHTML = after ? s.again : s.button + (s.buttonSub ? "<small>" + s.buttonSub + "</small>" : ""); };
+    s.syncControls = () => {
+      s.q(".run").hidden = reduced.matches && !s.running;
+      s.q(".pair").hidden = !reduced.matches || s.running;
+    };
+    s.q(".run").addEventListener("click", async () => {
+      if (s.running) return;
+      s.running = true;
+      const run = s.q(".run");
+      run.setAttribute("aria-disabled", "true");
+      s.q("[role=status]").textContent = "";
+      s.show(false);
+      await s.play();
+      s.show(true);
+      run.removeAttribute("aria-disabled");
+      s.running = false;
+      s.syncControls();
+      s.q("[role=status]").textContent = s.changed;
+    });
+    s.q(".before").addEventListener("click", () => { s.q("[role=status]").textContent = ""; s.show(false); });
+    s.q(".after").addEventListener("click", () => { s.show(true); s.q("[role=status]").textContent = s.changed; });
+    new ResizeObserver(() => {
+      const w = Math.round(s.svg.getBoundingClientRect().width);
+      if (w > 0 && w !== s.width) { s.width = w; s.render(); }
+    }).observe(s.svg);
+  }
+
+  let current = -1;
+  function select(i, focus) {
+    current = i;
+    all.forEach((s, k) => {
+      s.tabEl.setAttribute("aria-selected", String(k === i));
+      s.tabEl.tabIndex = k === i ? 0 : -1;
+      s.panel.hidden = k !== i;
+    });
+    const s = all[i];
+    if (s.render) {
+      const w = Math.round(s.svg.getBoundingClientRect().width);
+      if (w > 0 && w !== s.width) { s.width = w; s.render(); }
+    }
+    if (focus === "tab") s.tabEl.focus();
+    if (focus === "heading") s.panel.querySelector("h2").focus({ preventScroll: false });
+    document.getElementById("pcount").textContent = (i + 1) + " of " + all.length;
+    document.getElementById("prev").disabled = i === 0;
+    document.getElementById("next").disabled = i === all.length - 1;
+  }
+  document.getElementById("prev").addEventListener("click", () => select(current - 1, "heading"));
+  document.getElementById("next").addEventListener("click", () => select(current + 1, "heading"));
+  tabsEl.addEventListener("click", e => { const t = e.target.closest(".step"); if (t) select(all.findIndex(s => s.tabEl === t)); });
+  tabsEl.addEventListener("keydown", e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (d) { e.preventDefault(); select((current + d + all.length) % all.length, "tab"); }
+    else if (e.key === "Home") { e.preventDefault(); select(0, "tab"); }
+    else if (e.key === "End") { e.preventDefault(); select(all.length - 1, "tab"); }
+  });
+
+  reduced.addEventListener("change", () => slides.forEach(s => s.syncControls()));
+  for (const s of slides) { s.show(false); s.syncControls(); }
+  select(0);
+
+  window.__clinic = { slides, select, values: { pX, EX, fitOnly, posterior7, posteriorTemp, fluThreshold, dep, ind } };
+})();
+</script>
+</body>
+</html>
