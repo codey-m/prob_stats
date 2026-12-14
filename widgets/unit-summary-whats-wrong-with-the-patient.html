@@ -54,6 +54,7 @@
   .go[aria-disabled="true"] { cursor: wait; opacity: .75; }
   .go small { display: block; font-size: 13px; font-weight: 400; }
   .again { min-height: 44px; padding: 8px 12px; border: 1px solid #8a9694; border-radius: 6px; background: #fff; color: var(--ink); font-size: 14px; }
+  .again:disabled { opacity: .5; cursor: default; }
   .again[aria-pressed="true"] { background: var(--wash); border-color: var(--tone); font-weight: 700; }
   .pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
   .pager button { min-height: 46px; padding: 8px 14px; border: 1px solid #8a9694; border-radius: 6px; background: #fff; color: var(--ink); font-size: 15px; }
@@ -65,7 +66,7 @@
      visual, disclosures, then "What changed" at the bottom. From 820 px: the visual on the
      left; text, controls and the disclosures on the right; "What changed" across the bottom. */
   .fstage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "text" "controls" "visual" "more" "changed"; column-gap: 22px; align-content: start; }
-  .f-head { grid-area: head; } .f-text { grid-area: text; } .f-controls { grid-area: controls; }
+  .f-head { grid-area: head; } .f-text { grid-area: text; display: flow-root; } .f-controls { grid-area: controls; }
   .f-changed { grid-area: changed; } .f-visual { grid-area: visual; margin: 4px 0 8px; } .f-more { grid-area: more; }
   .f-left, .f-right { display: contents; }
   @media (min-width: 820px) {
@@ -404,7 +405,9 @@
     tab: "Weight", title: "What does the whole waiting room look like?", direction: "condition → sneezes",
     problem: "Each condition's chart has total mass 1. Stacked as they are, every group gets the same weight, so flu counts as much as healthy.",
     prompt: "Most patients are healthy and flu is rare. How should the stack change?",
-    button: "Weight each by how common it is", again: "Weight again",
+    problemAfter: "Healthy patients now contribute 70% of the total, patients with a cold 25%, and patients with flu 5%. The stacks add to 1 across all sneeze counts.",
+    promptAfter: "",
+    button: "Weight each by how common it is", again: "Weight again", pairLabels: ["Equal weight", "Weighted by how common"],
     narration: ["Scale healthy by 0.70, cold by 0.25 and flu by 0.05."],
     figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul><table class="readout"></table>',
     state: { w: 0 },
@@ -461,7 +464,7 @@
     tab: "Average", title: "How many sneezes should Dr. Vera expect from the room today?", direction: "condition → sneezes",
     problem: "Averaging the three means gives " + f2(plainMean) + ". That weights every group the same, the mistake from step 2.",
     prompt: "Which weights belong on the three means?",
-    button: "Weight the means", again: "Weight again",
+    button: "Weight the means", again: "Weight again", pairLabels: ["Plain average", "Weighted average"],
     narration: ["Give each mean the weight of its condition: 0.70, 0.25 and 0.05."],
     figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul><p class="formula"></p>',
     state: { m: 0 },
@@ -514,10 +517,12 @@
     premise: "A patient with a cold and a patient with flu sit by the same dusty window. In this clinic toy, one random draw sets both counts: one number from 0 to 1, read through each patient's own chart.",
     problem: "The variance of their total is " + f2(dep.variance) + ", not " + f1(P1.variance) + " + " + f1(P2.variance) + ".",
     prompt: "What would make each patient's count tell you nothing about the other's?",
-    button: "Seat them in different rooms", buttonSub: "each gets their own draw", again: "Seat them again",
+    problemAfter: "In this model, each patient now gets an independent draw. Each patient's own sneeze distribution stays the same.",
+    promptAfter: "",
+    button: "Seat them in different rooms", buttonSub: "each gets their own draw", again: "Seat them again", pairLabels: ["Same window", "Different rooms"],
     narration: [
       "One draw sets both counts, so every pair lands on the narrow band.",
-      "In different rooms, each patient gets their own draw. The pairs leave the band.",
+      "In different rooms, each patient gets an independent draw. The pairs leave the band.",
       "Each patient's own chart stays the same. Only the pairing changes.",
     ],
     figure: '<svg class="chart" role="img"></svg><p class="small-line">Darker squares are more likely pairs of counts.</p><div class="scroll"><table class="readout"></table></div>',
@@ -572,11 +577,11 @@
       }));
       // The separate-room column appears only once the reveal has finished.
       const rooms = m >= 1;
-      const row = (label, d, i, ref) => `<tr><th scope="row">${label}</th><td class="${rooms ? "" : "live"}">${d}</td>${rooms ? `<td class="live">${i}</td>` : ""}<td>${ref}</td></tr>`;
-      this.q(".readout").innerHTML = `<thead><tr><th scope="col">Quantity</th><th scope="col">Same window</th>${rooms ? '<th scope="col">Different rooms</th>' : ""}<th scope="col">From each patient alone</th></tr></thead><tbody>
-        ${row("E[X₁ + X₂]", f2(dep.mean), f2(ind.mean), f1(P1.mean) + " + " + f1(P2.mean) + " = " + f2(P1.mean + P2.mean))}
-        ${row("Var(X₁ + X₂)", f2(dep.variance), f2(ind.variance), f1(P1.variance) + " + " + f1(P2.variance) + " = " + f2(P1.variance + P2.variance))}
-        ${row("E[X₁X₂]", f2(dep.product), f2(ind.product), f1(P1.mean) + " × " + f1(P2.mean) + " = " + f2(P1.mean * P2.mean))}</tbody>`;
+      const row = (label, d, i) => `<tr><th scope="row">${label}</th><td class="${rooms ? "" : "live"}">${d}</td>${rooms ? `<td class="live">${i}</td>` : ""}</tr>`;
+      this.q(".readout").innerHTML = `<thead><tr><th scope="col">Quantity</th><th scope="col">Same window</th>${rooms ? '<th scope="col">Different rooms</th>' : ""}</tr></thead><tbody>
+        ${row("E[X₁ + X₂]", f2(dep.mean), f2(ind.mean))}
+        ${row("Var(X₁ + X₂)", f2(dep.variance), f2(ind.variance))}
+        ${row("E[X₁X₂]", f2(dep.product), f2(ind.product))}</tbody>`;
     },
     view(after) {
       this.state.m = after ? 1 : 0;
@@ -610,7 +615,9 @@
     },
     changed: "Dr. Vera: “The means add in both rooms. In separate rooms, the counts are independent, so the variances add and the expected product is " + f1(ind.product) + ".”",
     notes: () => `<p>X₁ and X₂ are independent when p<sub>X₁,X₂</sub>(a, b) = p<sub>X₁</sub>(a) p<sub>X₂</sub>(b) for every a and b: the joint table is the product of the two patients' own PMFs.</p>
-      <p>For independent X₁ and X₂, E[X₁X₂] = E[X₁] E[X₂] and Var(X₁ + X₂) = Var(X₁) + Var(X₂). E[X₁ + X₂] = E[X₁] + E[X₂] holds by the shared window too.</p>`,
+      <p>Same window: each row comes from the joint table, for example E[X₁X₂] = Σ<sub>a,b</sub> ab p<sub>X₁,X₂</sub>(a, b) = ${f2(dep.product)}, and Var(X₁ + X₂) = E[(X₁ + X₂)²] − (E[X₁ + X₂])² = ${f2(dep.variance)}.</p>
+      <p>Different rooms: independence lets the rows split. E[X₁X₂] = E[X₁] E[X₂] = ${f1(P1.mean)} × ${f1(P2.mean)} = ${f1(ind.product)}, and Var(X₁ + X₂) = Var(X₁) + Var(X₂) = ${f1(P1.variance)} + ${f1(P2.variance)} = ${f2(ind.variance)}.</p>
+      <p>In both rooms, E[X₁ + X₂] = E[X₁] + E[X₂] = ${f1(P1.mean)} + ${f1(P2.mean)} = ${f1(dep.mean)}.</p>`,
   });
 
   // 5. Diagnose
@@ -618,7 +625,12 @@
     tab: "Diagnose", title: "What's wrong with a patient who sneezes 7 times?", direction: "sneezes → condition",
     problem: "A patient sneezes 7 times, close to flu's average of 8. Judged by fit alone, flu wins.",
     prompt: "Flu fits best. What has this left out?",
-    button: "Weigh by how common each condition is", again: "Weigh again",
+    button: "Weigh by how common each condition is", again: "Weigh again", pairLabels: ["Fit only", "Given 7 sneezes"],
+    captions: [
+      "Fit: chance of 7 sneezes given the condition, p<sub>X|Y</sub>(7 | y).",
+      "Chance of the condition and 7 sneezes together, p<sub>Y</sub>(y) p<sub>X|Y</sub>(7 | y).",
+      "Chance of the condition given 7 sneezes, p<sub>Y|X</sub>(y | 7).",
+    ],
     figure: '<svg class="chart" role="img"></svg><p class="small-line caption"></p>',
     state: { chips: 0, m: 0, n: 0 },
     narration: [
@@ -641,9 +653,7 @@
     },
     view(after) {
       Object.assign(this.state, after ? { chips: 0, m: 1, n: 1 } : { chips: 0, m: 0, n: 0 });
-      this.q(".caption").textContent = after
-        ? "Each bar is now the condition's chance given 7 sneezes."
-        : "Fit: how likely 7 sneezes is under each condition.";
+      this.caption(after ? 2 : 0);
       const head = ["Condition", "Fit p(7 | y)"];
       dataTable(this.table, "Bayes' rule at 7 sneezes", after ? [...head, "How common", "Common × fit", "Given 7 sneezes"] : head,
         conditions.map((c, i) => after ? [c.name, f3(fit[i]), c.prior.toFixed(2), diagProducts[i].toFixed(4), f3(posterior7[i])] : [c.name, f3(fit[i])]));
@@ -655,10 +665,10 @@
       this.say(this.narration[0]);
       await animate(500, t => this.set({ chips: t }));
       await wait(500);
-      this.say(this.narration[1]);
+      this.say(this.narration[1]); this.caption(1);
       await animate(1100, t => this.set({ m: t }));
       await wait(900);
-      this.say(this.narration[2]);
+      this.say(this.narration[2]); this.caption(2);
       await animate(1100, t => this.set({ n: t }));
     },
     changed: "Bayes' rule weighs how well each condition fits by how common it is. Cold edges out flu, " + f3(posterior7[1]) + " to " + f3(posterior7[2]) + ". A rare cause needs much stronger evidence.",
@@ -674,7 +684,12 @@
     premise: "In this clinic model, once you know the condition, the temperature tells you nothing more about the sneeze count.",
     problem: "Seven sneezes left cold and flu nearly tied. Which condition makes a temperature of 38.2 °C more likely?",
     prompt: "A temperature can take any value, so no single value has a probability above zero. How do you weigh 38.2 °C?",
-    button: "Weigh by the temperature's density", again: "Weigh again",
+    button: "Weigh by the temperature's density", again: "Weigh again", pairLabels: ["Sneezes only", "With the thermometer"],
+    captions: [
+      "Curves: each condition's temperature density. Bars: chance of the condition given 7 sneezes, p<sub>Y|X</sub>(y | 7), from step 5.",
+      "Curves: each condition's temperature density. Bars: weights before normalization, p<sub>Y|X</sub>(y | 7) f<sub>T|Y</sub>(38.2 | y).",
+      "Curves: each condition's temperature density. Bars: chance of the condition given 7 sneezes and 38.2 °C, p<sub>Y|X,T</sub>(y | 7, 38.2).",
+    ],
     figure: '<svg class="chart" role="img"></svg><p class="small-line caption"></p>',
     state: { read: 0, feed: 0, m: 0, n: 0 },
     narration: [
@@ -723,9 +738,7 @@
     },
     view(after) {
       Object.assign(this.state, after ? { read: 1, feed: 1, m: 1, n: 1 } : { read: 0, feed: 0, m: 0, n: 0 });
-      this.q(".caption").textContent = after
-        ? "Curves: each condition's temperature density. Bars: each condition's chance given 7 sneezes and 38.2 °C."
-        : "Curves: each condition's temperature density. Bars: each condition's chance given 7 sneezes, from step 5, before the thermometer.";
+      this.caption(after ? 2 : 0);
       const head = ["Condition", "Given 7 sneezes"];
       dataTable(this.table, "Weighing the temperature", after ? [...head, "Density at 38.2 °C", "Product", "Given both"] : head,
         conditions.map((c, i) => after ? [c.name, f3(posterior7[i]), f3(tempDensity[i]), tempWeighted[i].toFixed(4), f3(posteriorTemp[i])] : [c.name, f3(posterior7[i])]));
@@ -739,10 +752,10 @@
       await wait(500);
       this.say(this.narration[1]);
       await animate(900, t => this.set({ feed: t }));
-      this.set({ feed: 1 });
+      this.set({ feed: 1 }); this.caption(1);
       await animate(1000, t => this.set({ m: t }));
       await wait(800);
-      this.say(this.narration[2]);
+      this.say(this.narration[2]); this.caption(2);
       await animate(1000, t => this.set({ n: t }));
     },
     changed: "A continuous reading enters Bayes' rule through its density. At 38.2 °C, flu's density is more than twice cold's, so the thermometer breaks the tie toward flu.",
@@ -786,9 +799,9 @@
           <figure class="f-visual">${s.figure}</figure>
         </div>
         <div class="f-right">
-          <div class="f-text">${s.premise ? `<p class="premise">${s.premise}</p>` : ""}<p class="problem">${s.problem}</p><p>${s.prompt}</p></div>
+          <div class="f-text">${s.premise ? `<p class="premise">${s.premise}</p>` : ""}<p class="problem">${s.problem}</p><p class="prompt">${s.prompt}</p></div>
           <div class="controls f-controls"><button type="button" class="go run"></button>
-            <div class="controls pair" role="group" aria-label="End states" hidden><button type="button" class="again before" aria-pressed="true">Before</button><button type="button" class="again after" aria-pressed="false">After</button></div></div>
+            <div class="controls pair" role="group" aria-label="End states" hidden><button type="button" class="again before" aria-pressed="true">${(s.pairLabels || ["Before"])[0]}</button><button type="button" class="again after" aria-pressed="false">${(s.pairLabels || [, "After"])[1]}</button></div></div>
           <div class="f-more">
             <details class="notes reserve"><summary>Dr. Vera's notes</summary><div class="notes-body"></div></details>
             <details><summary>Read the chart as a table</summary><div class="scroll"><table class="data"></table></div></details>
@@ -805,7 +818,8 @@
     s.q = sel => p.querySelector(sel);
     s.svg = p.querySelector("svg.chart");
     s.table = p.querySelector("table.data");
-    s.running = false; s.width = 0; s.after = false;
+    s.running = false; s.hasRun = false; s.width = 0; s.after = false;
+    s.caption = i => { s.q(".caption").innerHTML = s.captions[i]; };
     s.set = patch => { Object.assign(s.state, patch); s.paint(); };
     s.say = text => { s.q(".result").textContent = text; s.q(".changed .head").textContent = "Now"; s.q(".changed").classList.remove("reserve"); };
     s.render = () => { s.build(); s.paint(); if (!s.running) s.reserve(); };
@@ -826,14 +840,34 @@
       const run = s.q(".run"), label = run.innerHTML, controls = s.q(".controls");
       controls.style.minHeight = "";
       let controlHeight = 0;
+      const pair = s.q(".pair"), pairHidden = pair.hidden;
+      if (s.pairLabels) pair.hidden = false;
       for (const after of [false, true]) { s.label(after); controlHeight = Math.max(controlHeight, controls.offsetHeight); }
+      pair.hidden = pairHidden;
       run.innerHTML = label;
       controls.style.minHeight = controlHeight + "px";
-      const after = s.after, openTables = [...s.panel.querySelectorAll("details")].map(d => d.open);
+      // Captions that change with each stage hold their tallest text.
+      const cap = s.q(".caption");
+      if (cap && s.captions) {
+        const keepCap = cap.innerHTML; cap.style.minHeight = "";
+        let capH = 0;
+        for (const c of s.captions) { cap.innerHTML = c; capH = Math.max(capH, cap.getBoundingClientRect().height); }
+        cap.innerHTML = keepCap; cap.style.minHeight = Math.ceil(capH) + "px";
+      }
+      // The problem and prompt can change on reveal; hold their taller state.
+      const text = s.q(".f-text");
+      text.style.minHeight = "";
+      const after = s.after;
+      if (s.problemAfter !== undefined || s.promptAfter !== undefined) {
+        let textH = 0;
+        for (const state of [!after, after]) { s.show(state); textH = Math.max(textH, text.getBoundingClientRect().height); }
+        text.style.minHeight = Math.ceil(textH) + "px";
+      }
+      const openTables = [...s.panel.querySelectorAll("details")].map(d => d.open);
       s.panel.querySelectorAll("details").forEach(d => { d.open = false; });
       s.panel.style.minHeight = "";
       let panel = 0;
-      for (const state of [!after, after]) { s.show(state); panel = Math.max(panel, s.panel.offsetHeight); }
+      for (const state of [!after, after]) { s.show(state); panel = Math.max(panel, Math.ceil(s.panel.getBoundingClientRect().height)); }
       s.panel.querySelectorAll("details").forEach((d, i) => { d.open = openTables[i]; });
       s.panel.style.minHeight = panel + "px";
     };
@@ -842,6 +876,9 @@
       s.view(after);
       if (s.width) s.paint();
       s.q(".result").textContent = after ? s.changed : "";
+      s.q(".problem").textContent = after && s.problemAfter !== undefined ? s.problemAfter : s.problem;
+      s.q(".prompt").textContent = after && s.promptAfter !== undefined ? s.promptAfter : s.prompt;
+      s.q(".prompt").hidden = !s.q(".prompt").textContent;
       s.q(".changed .head").textContent = "What changed";
       s.q(".changed").classList.toggle("reserve", !after);
       const small = s.q(".small");
@@ -858,11 +895,16 @@
     s.label = after => { s.q(".run").innerHTML = after ? s.again : s.button + (s.buttonSub ? "<small>" + s.buttonSub + "</small>" : ""); };
     s.syncControls = () => {
       s.q(".run").hidden = reduced.matches && !s.running;
-      s.q(".pair").hidden = !reduced.matches || s.running;
+      // The comparison pair shows once a step has run (always under reduced motion),
+      // and is disabled while an animation plays so it cannot change the chart mid-run.
+      const pair = s.q(".pair");
+      pair.hidden = !(reduced.matches || (s.pairLabels && s.hasRun));
+      pair.querySelectorAll("button").forEach(b => { b.disabled = s.running; });
     };
     s.q(".run").addEventListener("click", async () => {
       if (s.running) return;
       s.running = true;
+      s.syncControls();
       const run = s.q(".run");
       run.setAttribute("aria-disabled", "true");
       s.q("[role=status]").textContent = "";
@@ -870,7 +912,7 @@
       await s.play();
       s.show(true);
       run.removeAttribute("aria-disabled");
-      s.running = false;
+      s.running = false; s.hasRun = true;
       s.syncControls();
       s.q("[role=status]").textContent = s.changed;
     });

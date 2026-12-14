@@ -1,0 +1,1302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Will the next deliveries fit on one tender?</title>
+<meta name="claude:search" content="An interactive six-step probability explainer about whether salmon deliveries will fit in one tender boat's hold. Learners convert fish lengths to weights, compare two fish with one fish counted twice, see how a shared age mix and an uncertain count widen the forecast, and simulate delivery windows against the hold's capacity. Stacked fish, density curves and simulated dots, with a pager through the steps.">
+<style>
+  /* House synthesis style, as in the 2x unit summaries and the clinic prototype: design values, step tones,
+     stage, kicker, "What changed", buttons, pager and the two-column frame from 820 px. The setup lead-in
+     follows the cookie page (one line per animation). Chart colors keep their data meaning on every step.
+     Storyboard: Sabrina's 3x Unit 1 frames, recast as the Bristol Bay tender decision in
+     Prob_SDA/_workfiles/widgets/unit-summary-how-uncertain-is-tomorrows-catch.md. */
+  :root { --ink: #1d292b; --muted: #5a676a; --line: #cfd7d5; --paper: #f7f8f5; --panel: #fff; --a: #9b3553; --bad: #7d2a33; color-scheme: light; }
+  [data-tone="setup"] { --tone: #9a4418; --wash: #f8ebe2; }
+  [data-tone="t1"] { --tone: #9b3553; --wash: #f7e8ed; }
+  [data-tone="t2"] { --tone: #6a3f8f; --wash: #f0eaf6; }
+  [data-tone="t3"] { --tone: #34508f; --wash: #e8edf7; }
+  [data-tone="t4"] { --tone: #1f5873; --wash: #e3eff4; }
+  [data-tone="t5"] { --tone: #85570b; --wash: #f6efdf; }
+  [data-tone="recap"] { --tone: #00695c; --wash: #e2f2ef; }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body { padding: 18px 16px 26px; font: 16px/1.45 Arial, Helvetica, sans-serif; }
+  main { max-width: 840px; margin: auto; --frame-h: 880px; }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, summary:focus-visible { outline: 3px solid #176ca5; outline-offset: 3px; }
+  h2:focus { outline: none; }
+  .eyebrow { margin: 0 0 3px; color: var(--a); font-size: 12px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
+  h1 { margin: 0 0 8px; font: 500 clamp(28px, 5vw, 38px)/1.1 Georgia, "Times New Roman", serif; }
+  h2 { margin: 0 0 12px; font: 500 clamp(22px, 4vw, 29px)/1.2 Georgia, "Times New Roman", serif; }
+  p { margin: 0 0 10px; }
+  .lede { color: var(--muted); max-width: 46em; }
+
+  /* Steps, stage, pager */
+  .steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 14px 0 12px; }
+  @media (max-width: 520px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .step { display: grid; justify-items: center; gap: 1px; min-height: 48px; padding: 7px 2px; border: 1px solid var(--line); border-top: 4px solid var(--tone); border-radius: 4px; background: #fff; color: #4a5659; font-size: 13px; }
+  .step b { font: 700 12px "Courier New", monospace; color: var(--tone); }
+  .step[aria-selected="true"] { background: var(--wash); border-color: var(--tone); color: var(--ink); font-weight: 700; }
+  .stage { position: relative; padding: 20px 20px 18px; border: 1px solid var(--line); border-top: 5px solid var(--tone); border-radius: 8px; background: #fff; }
+  @media (max-width: 620px) { .stage { padding: 15px 11px; } }
+  .kicker { margin: 0 0 2px; color: var(--tone); font: 700 13px "Courier New", monospace; text-transform: uppercase; }
+  .replay { margin-left: 12px; min-height: 24px; padding: 0; border: 0; background: none; color: var(--muted); font: 13px Arial, sans-serif; text-transform: none; text-decoration: underline; }
+  .problem { color: var(--bad); font-weight: 600; }
+  .premise { padding: 8px 12px; border: 1px dashed #8d9694; border-radius: 6px; background: #fafbf9; }
+  .changed { margin: 8px 0 12px; padding: 12px 14px; border-left: 5px solid var(--tone); background: var(--wash); font: 17px/1.42 Georgia, "Times New Roman", serif; }
+  .changed p { margin: 0; }
+  .changed .head { display: block; margin-bottom: 3px; font: 700 12px Arial, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--tone); }
+  .changed .small { margin-top: 8px; font: 15px/1.4 Arial, sans-serif; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin: 6px 0 8px; }
+  .go { min-height: 52px; padding: 8px 18px; border: 2px solid var(--tone); border-radius: 7px; background: var(--tone); color: #fff; font-size: 17px; font-weight: 700; text-align: left; }
+  .go[aria-disabled="true"] { cursor: wait; opacity: .75; }
+  .again { min-height: 44px; padding: 8px 12px; border: 1px solid #8a9694; border-radius: 6px; background: #fff; color: var(--ink); font-size: 14px; }
+  .again[aria-pressed="true"] { background: var(--wash); border-color: var(--tone); font-weight: 700; }
+  .pager { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+  .pager button { min-height: 46px; padding: 8px 14px; border: 1px solid #8a9694; border-radius: 6px; background: #fff; color: var(--ink); font-size: 15px; }
+  .pager button:disabled { opacity: .45; cursor: default; }
+  .pcount { color: var(--muted); font-size: 13px; }
+  .reserve { visibility: hidden; }
+
+  /* Setup lead-in (cookie page pattern): a line arrives, then the one animation it motivates. */
+  .intro-body { display: grid; gap: 18px 26px; align-items: center; margin-top: 6px; }
+  @media (min-width: 720px) { .intro-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); } }
+  .intro-lines { display: grid; gap: 16px; min-width: 0; }
+  .ln { margin: 0; font: 400 clamp(19px, 2.6vw, 22px)/1.38 Georgia, "Times New Roman", serif; opacity: 0; transform: translateY(10px); transition: opacity 520ms ease, transform 520ms ease; }
+  .ln.on { opacity: 1; transform: none; }
+  .ln b { color: var(--tone); }
+  .instant .ln { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .ln { transition: none; } }
+  .intro-act { display: flex; align-items: flex-start; min-height: 56px; margin-top: 16px; }
+  .scene { display: block; width: 100%; height: auto; }
+  .scene text { font: 700 13px Arial, sans-serif; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+
+  /* Below 820 px everything stacks with the action above the chart. From 820 px: the visual on the left;
+     text, controls and the disclosures on the right; "What changed" across the bottom. */
+  .fstage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "text" "controls" "visual" "more" "changed" "tail"; column-gap: 22px; align-content: start; }
+  .f-head { grid-area: head; } .f-text { grid-area: text; } .f-controls { grid-area: controls; }
+  .f-changed { grid-area: changed; } .f-visual { grid-area: visual; margin: 4px 0 8px; } .f-more { grid-area: more; }
+  .f-left, .f-right { display: contents; }
+  @media (min-width: 820px) {
+    .fstage { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-areas: "head head" "left right" "changed changed" "tail tail"; grid-template-rows: auto 1fr auto auto; align-items: start; }
+    .f-left { display: block; grid-area: left; }
+    .f-right { display: block; grid-area: right; }
+    .f-visual { margin: 0; }
+    .f-changed { margin: 14px 0 0; }
+    /* Every stage keeps one height here so the pager stays put. Measured 2026-12-13 at 880 px: the tallest
+       is Weigh at 876 px. Re-measure after text changes. Height budget: the clinic's 1,870 px iframe, down to 380 px wide. */
+    main .stage { min-height: var(--frame-h); }
+    #setup { display: flex; flex-direction: column; } #setup .intro-body { margin-top: auto; } #setup .intro-act { margin-bottom: auto; }
+  }
+
+  /* Charts and tables */
+  svg.chart { display: block; width: 100%; }
+  .tick { font-size: 13px; fill: var(--muted); }
+  .axis-label { font-size: 13px; fill: var(--ink); }
+  .mark-label { font-size: 13px; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 14px; color: var(--muted); }
+  .legend li { display: flex; align-items: center; gap: 6px; }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; flex: none; border: 1px solid rgba(0,0,0,.35); }
+  .readout { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; margin: 6px 0 10px; }
+  .readout th, .readout td { border: 1px solid var(--line); padding: 4px 7px; text-align: right; white-space: nowrap; }
+  .readout th:first-child { text-align: left; }
+  .readout thead th { background: #f1f3f1; }
+  .readout .live { background: var(--wash); font-weight: 700; }
+  .small-line { color: var(--muted); font-size: 15px; }
+  .notes { margin-top: 12px; padding: 8px 14px; border-left: 4px solid var(--line); background: #f6f7f5; border-radius: 0 6px 6px 0; }
+  .notes summary { font-weight: 700; }
+  .notes p:last-child { margin-bottom: 0; }
+  .notes .key { color: var(--muted); font-size: .95rem; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; width: fit-content; }
+  .data { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; margin-top: 8px; }
+  .data th, .data td { border: 1px solid var(--line); padding: 3px 8px; text-align: right; }
+  .data th { background: #f1f3f1; }
+  .scroll { overflow-x: auto; }
+  .f-tail { grid-area: tail; margin-top: 14px; }
+  .slate { margin: 0 0 8px; padding: 9px 14px; border: 6px solid #8a6a4a; border-radius: 6px; background: #2d3a3a; color: #f4f1e8; font: 18px/1.35 Georgia, "Times New Roman", serif; }
+  .slate-k { display: block; color: #cfd8cf; font: 700 12px Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+  .slate b { color: #fff3c4; }
+  .rho { display: grid; gap: 4px; width: 100%; font-size: 14px; }
+  .rho input { width: 100%; accent-color: var(--tone); }
+  .scen { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+  .mission { margin: 4px 0 10px; padding-left: 22px; }
+  .mission li { margin-bottom: 4px; }
+  .takeaways { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .takeaways-d { margin-top: 0; } .takeaways-d summary { font: 500 19px Georgia, "Times New Roman", serif; margin-bottom: 6px; }
+  .takeaways th, .takeaways td { padding: 6px 8px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .takeaways thead th { background: #f1f3f1; }
+  sub, sup { font-size: max(12px, .75em); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <!-- One fish, drawn once. Every fish on the page is this shape scaled by its length (similar shape). -->
+  <symbol id="fish" viewBox="0 0 100 34">
+    <path vector-effect="non-scaling-stroke" d="M2 17 C14 4 40 1 62 6 C72 8 79 12 84 15 L98 4 L95 17 L98 30 L84 19 C79 22 72 26 62 28 C40 33 14 30 2 17 Z"/>
+    <circle cx="14" cy="14" r="2.4" fill="#fff" stroke="none"/>
+  </symbol>
+</svg>
+<main id="app">
+  <p class="eyebrow">Unit 1 synthesis</p>
+  <h1>Will the next deliveries fit on one tender?</h1>
+  <p class="lede">A salmon processor has to decide whether one tender can take the next round of deliveries. Its forecast counts fish, but the tender's hold is measured in pounds.</p>
+  <div class="steps" role="tablist" aria-label="Steps" id="tabs"></div>
+  <section class="stage" id="setup" data-tone="setup" aria-labelledby="setup-title">
+    <p class="kicker" id="setup-title">The setup</p>
+    <div class="intro-body">
+      <div class="intro-lines">
+        <p class="ln" id="ln1">The sockeye run is building in Bristol Bay. Crews deliver their fish to a tender, a boat that buys and weighs the catch, keeps it cold and carries it to the plant.</p>
+        <p class="ln" id="ln2">The forecast counts fish. The tender's hold is measured in pounds. Before its next trip to the plant, the processor decides whether one tender can take the deliveries, or a second should go out.</p>
+        <p class="ln" id="ln3">The tender has room for <b>50,000 lb</b>. About <b>10,000</b> fish are expected before it heads back.</p>
+        <p class="ln" id="ln4">To turn fish into pounds, start with one fish.</p>
+      </div>
+      <svg id="scene" class="scene" viewBox="0 0 420 400" role="img" aria-labelledby="scene-title" aria-describedby="scene-desc">
+        <title id="scene-title">Boats delivering to a tender, the forecast in fish and the hold in pounds</title>
+        <desc id="scene-desc"></desc>
+      </svg>
+    </div>
+    <div class="intro-act"><button type="button" class="again intro-skip">Show all</button></div>
+  </section>
+  <div id="panels"></div>
+  <div class="pager"><button type="button" id="prev">← Back</button><span class="pcount" id="pcount" aria-live="off"></span><button type="button" id="next">Next →</button></div>
+</main>
+<script>
+(() => {
+  "use strict";
+  const params = new URLSearchParams(location.search);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const NOANIM = params.get("anim") === "0";
+  const instant = () => NOANIM || reduced.matches;
+  if (NOANIM) document.documentElement.classList.add("instant");
+
+  // ---------- Model (storyboard, 2026-12-13; fixtures.py computes the same) ----------
+  // Two ocean-age groups. Length within a group is normal with SD 25 mm; weight is 4.5 (L/500)³ lb.
+  // Planning scenario: 68% younger (the real preseason forecast), lengths around 505 and 555 mm (illustrative).
+  const SD_L = 25;
+  const PLAN = { q: 0.68, my: 505, mo: 555 };
+  const weight = L => 4.5 * (L / 500) ** 3;
+  const lengthOf = w => 500 * Math.cbrt(w / 4.5);
+  // erf by Abramowitz and Stegun 7.1.26 (error below 1.5e-7), enough for drawing and for the checks below.
+  const erf = x => { const s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + 0.3275911 * a);
+    return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a)); };
+  const Phi = z => 0.5 * (1 + erf(z / Math.SQRT2));
+  const phi = z => Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI);
+  const F_L = (L, s = PLAN) => s.q * Phi((L - s.my) / SD_L) + (1 - s.q) * Phi((L - s.mo) / SD_L);
+  const fYoung = (L, s = PLAN) => s.q * phi((L - s.my) / SD_L) / SD_L;
+  const fOld = (L, s = PLAN) => (1 - s.q) * phi((L - s.mo) / SD_L) / SD_L;
+  const f_L = (L, s = PLAN) => fYoung(L, s) + fOld(L, s);
+  const F_W = w => F_L(lengthOf(w));
+  const f_W = w => { const l = lengthOf(w); return f_L(l) * l / (3 * w); };
+  const F_L_inv = u => { let lo = 300, hi = 800; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (F_L(m) < u) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const EW = m => 4.5 / 500 ** 3 * (m ** 3 + 3 * m * SD_L ** 2);
+  const EW2 = m => (4.5 / 500 ** 3) ** 2 * (m ** 6 + 15 * m ** 4 * SD_L ** 2 + 45 * m ** 2 * SD_L ** 4 + 15 * SD_L ** 6);
+  const W_YOUNG = EW(PLAN.my), W_OLD = EW(PLAN.mo);
+  const mu = PLAN.q * W_YOUNG + (1 - PLAN.q) * W_OLD;
+  const sigma2 = PLAN.q * EW2(PLAN.my) + (1 - PLAN.q) * EW2(PLAN.mo) - mu * mu;
+  const N_MEAN = 10000, ROOM = 50000;
+
+  // Seeded draws (mulberry32), for the later steps' simulations.
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  const SEED = Number(params.get("seed")) || 31;
+
+  // Weigh: 160 illustrative fish, one at the middle of each of 160 equal-probability slices of length,
+  // so each quarter holds exactly 40. (160 rather than 200 keeps the page within the clinic's 1,870 px.) Each fish keeps its length, weight and quarter.
+  const QCOL = ["#2c7a96", "#86bccb", "#e6bd6c", "#cf7a3c"];
+  const QNAME = ["Shortest quarter", "Second quarter", "Third quarter", "Longest quarter"];
+  const N_FISH = 160, Q_N = N_FISH / 4, LAST = N_FISH - 1;
+  const FISH = Array.from({ length: N_FISH }, (_, i) => { const L = F_L_inv((i + 0.5) / N_FISH); return { L, w: weight(L), q: Math.floor(i / Q_N) }; });
+  const L_LO = 430, L_HI = 630, W_LO = 2.6, W_HI = 9.0, COLS = 20;
+  const L_BIN = (L_HI - L_LO) / COLS, W_BIN = (W_HI - W_LO) / COLS;
+  const colOf = (v, lo, bin) => Math.max(0, Math.min(COLS - 1, Math.floor((v - lo) / bin)));
+  // Stack slots: within a column, shorter fish sit lower.
+  function stack(key, lo, bin) {
+    const cols = Array.from({ length: COLS }, () => []);
+    FISH.forEach((f, i) => cols[colOf(f[key], lo, bin)].push(i));
+    const slot = new Array(FISH.length);
+    cols.forEach((list, c) => list.sort((a, b) => FISH[a].L - FISH[b].L).forEach((i, k) => { slot[i] = { c, k }; }));
+    return { cols, slot, max: Math.max(...cols.map(c => c.length)) };
+  }
+  const STACK_L = stack("L", L_LO, L_BIN), STACK_W = stack("w", W_LO, W_BIN);
+  const Q_EDGES_L = [0.25, 0.5, 0.75].map(F_L_inv), Q_EDGES_W = Q_EDGES_L.map(weight);
+  // What each quarter's 40 fish span, in length and in weight.
+  const SPANS = [0, 1, 2, 3].map(q => { const a = FISH[Q_N * q], b = FISH[Q_N * q + Q_N - 1]; return { L: b.L - a.L, W: b.w - a.w, lo: a, hi: b }; });
+  const RATIO_L = SPANS[3].L / SPANS[0].L, RATIO_W = SPANS[3].W / SPANS[0].W;
+
+  // ---------- Fixtures (storyboard values; fixtures.py computes the same) ----------
+  const close = (a, b, tol) => Math.abs(a - b) < tol;
+  const checks = [
+    ["group weights", close(W_YOUNG, 4.6704, 5e-4) && close(W_OLD, 6.1918, 5e-4)],
+    ["one fish", close(mu, 5.1573, 5e-4) && close(Math.sqrt(sigma2), 1.0258, 5e-4)],
+    ["length quartiles", close(Q_EDGES_L[0], 496.254, 0.01) && close(Q_EDGES_L[1], 518.253, 0.01) && close(Q_EDGES_L[2], 544.613, 0.01)],
+    ["F_W at the weight quartiles", Q_EDGES_W.every((w, i) => close(F_W(w), (i + 1) / 4, 1e-6))],
+    ["40 fish per quarter", [0, 1, 2, 3].every(q => FISH.filter(f => f.q === q && (q === 0 || f.L >= Q_EDGES_L[q - 1]) && (q === 3 || f.L < Q_EDGES_L[q])).length === Q_N)],
+    ["fish inside both axes", FISH[0].L > L_LO && FISH[LAST].L < L_HI && FISH[0].w > W_LO && FISH[LAST].w < W_HI],
+    ["span ratios", close(RATIO_L, 1.2193, 1e-3) && close(RATIO_W, 1.8682, 1e-3)],
+    ["length PDF integrates to 1", (() => { let a = 0; const n = 2000; for (let i = 0; i < n; i++) a += f_L(300 + (i + 0.5) * 500 / n); return close(a * 500 / n, 1, 1e-6); })()],
+    ["weight PDF integrates to 1", (() => { let a = 0; const n = 4000; for (let i = 0; i < n; i++) a += f_W(1 + (i + 0.5) * 14 / n); return close(a * 14 / n, 1, 1e-4); })()],
+  ];
+  checks.forEach(([name, ok]) => console.assert(ok, "fixture drifted: " + name));
+
+  // ---------- Helpers ----------
+  const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
+  const int = v => Math.round(v).toLocaleString("en-US");
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp01 = t => Math.max(0, Math.min(1, t));
+  const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+  const NS = "http://www.w3.org/2000/svg";
+  function el(name, attrs, parent, text) {
+    const node = document.createElementNS(NS, name);
+    for (const [a, v] of Object.entries(attrs || {})) node.setAttribute(a, v);
+    if (text !== undefined) node.textContent = text;
+    if (parent) parent.append(node);
+    return node;
+  }
+  const html = (tag, props, text) => { const n = document.createElement(tag); Object.assign(n, props || {}); if (text !== undefined) n.textContent = text; return n; };
+  const wait = ms => new Promise(r => setTimeout(r, instant() ? 0 : ms));
+  function animate(duration, frame) {
+    if (instant()) { frame(1); return Promise.resolve(); }
+    return new Promise(resolve => {
+      const start = performance.now();
+      const tick = now => {
+        const t = clamp01((now - start) / duration);
+        frame(t);
+        if (t < 1) requestAnimationFrame(tick); else resolve();
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+  const FISH_ASPECT = 0.34;
+  function fishUse(parent, attrs) { return el("use", Object.assign({ href: "#fish", stroke: "rgba(29,41,43,.7)", "stroke-width": 0.8 }, attrs), parent); }
+  function placeFish(u, cx, cy, w, fill) {
+    const h = w * FISH_ASPECT;
+    u.setAttribute("x", (cx - w / 2).toFixed(2)); u.setAttribute("y", (cy - h / 2).toFixed(2));
+    u.setAttribute("width", w.toFixed(2)); u.setAttribute("height", h.toFixed(2));
+    if (fill) u.setAttribute("fill", fill);
+  }
+  function boatShape(parent, o) {
+    // A small gillnetter or the larger tender, drawn about its waterline centre.
+    const g = el("g", {}, parent);
+    if (o.tender) {
+      el("path", { d: "M-66 0 L66 0 L56 18 L-58 18 Z", fill: o.fill || "#33475b" }, g);
+      el("rect", { x: 14, y: -22, width: 34, height: 22, fill: "#f0ede6", stroke: o.fill || "#33475b", "stroke-width": 1.5 }, g);
+      el("rect", { x: 20, y: -16, width: 9, height: 7, fill: "#8fb4c4" }, g); el("rect", { x: 33, y: -16, width: 9, height: 7, fill: "#8fb4c4" }, g);
+      el("line", { x1: -30, y1: 0, x2: -30, y2: -40, stroke: o.fill || "#33475b", "stroke-width": 3 }, g);
+      el("line", { x1: -30, y1: -36, x2: 2, y2: -6, stroke: o.fill || "#33475b", "stroke-width": 2 }, g);
+    } else {
+      el("path", { d: "M-20 0 L20 0 L14 9 L-15 9 Z", fill: o.fill || "#8a4b2f" }, g);
+      el("rect", { x: 2, y: -11, width: 12, height: 11, fill: "#f4efe4", stroke: o.fill || "#8a4b2f" }, g);
+      el("rect", { x: -16, y: -4, width: 14, height: 4, fill: "#d7c9a6" }, g);
+    }
+    return g;
+  }
+
+  // ---------- Setup scene: one timeline, painted from the scene time t (ms) ----------
+  const BEAT_END = [2400, 4000, 6000, null]; // scene time each line's animation runs to; the bridge has none
+  const scene = (() => {
+    const svg = document.getElementById("scene");
+    const g = el("g", {}, svg);
+    // A long summer evening on the bay.
+    const defs = el("defs", {}, g);
+    const sky = el("linearGradient", { id: "summer", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+    el("stop", { offset: 0, "stop-color": "#cfdfe6" }, sky); el("stop", { offset: 1, "stop-color": "#f4ecd9" }, sky);
+    el("rect", { x: 0, y: 0, width: 420, height: 76, fill: "url(#summer)" }, g);
+    el("path", { d: "M0 70 L60 52 L110 64 L170 48 L240 66 L300 56 L360 68 L420 58 L420 76 L0 76 Z", fill: "#9fb2a8" }, g);
+    el("rect", { x: 0, y: 74, width: 420, height: 80, fill: "#4f7f96" }, g);
+    [[30, 132], [120, 144], [210, 136], [372, 140]].forEach(([x, y]) => el("path", { d: `M${x} ${y} q8 -4 16 0 q8 4 16 0`, fill: "none", stroke: "#8fb4c4", "stroke-width": 1.5 }, g));
+    // A second tender far off, dashed: the one the processor might send.
+    const ghost = el("g", { opacity: 0 }, g);
+    const gb = boatShape(ghost, { tender: true, fill: "#5d6f80" });
+    gb.setAttribute("transform", "translate(388 86) scale(0.32)");
+    gb.querySelectorAll("path, rect, line").forEach(n => { n.setAttribute("fill-opacity", "0.25"); n.setAttribute("stroke", "#33475b"); n.setAttribute("stroke-dasharray", "6 5"); n.setAttribute("stroke-width", "3"); });
+    const tender = boatShape(g, { tender: true });
+    tender.setAttribute("transform", "translate(286 104)");
+    // Three crews' boats: one alongside, two waiting their turn.
+    const crews = [{ to: 196, delay: 0 }, { to: 140, delay: 350 }, { to: 92, delay: 700 }].map(c => Object.assign(c, { g: boatShape(g, {}) }));
+    const drops = [0, 1, 2, 3].map(() => fishUse(g, { fill: "#9fb4bc" }));
+    // Below the waterline: the forecast in fish, the hold in pounds.
+    const lower = el("g", { opacity: 0 }, g);
+    el("rect", { x: 6, y: 170, width: 408, height: 222, rx: 8, fill: "#f1ece2" }, lower);
+    el("text", { x: 108, y: 194, "text-anchor": "middle" }, lower, "Forecast: fish");
+    el("text", { x: 316, y: 194, "text-anchor": "middle" }, lower, "Hold: pounds");
+    const HOLD = { x: 246, y: 210, w: 140, h: 150 };
+    el("rect", { x: HOLD.x, y: HOLD.y, width: HOLD.w, height: HOLD.h, rx: 6, fill: "#e4edf0", stroke: "#33475b", "stroke-width": 2.5 }, lower);
+    [0.25, 0.5, 0.75].forEach(k => el("line", { x1: HOLD.x + 4, x2: HOLD.x + 14, y1: HOLD.y + HOLD.h * k, y2: HOLD.y + HOLD.h * k, stroke: "#33475b" }, lower));
+    const room = el("g", { opacity: 0 }, g);
+    const roomY = HOLD.y + 18;
+    el("line", { x1: HOLD.x - 6, x2: HOLD.x + HOLD.w + 6, y1: roomY, y2: roomY, stroke: "#7d2a33", "stroke-width": 2.5, "stroke-dasharray": "7 4" }, room);
+    el("text", { x: HOLD.x + HOLD.w / 2, y: roomY - 6, "text-anchor": "middle" }, room, "50,000 lb");
+    // Ten fish, each standing for 1,000 forecast fish.
+    const grid = Array.from({ length: 10 }, (_, i) => ({ x: 46 + (i % 2) * 70, y: 222 + Math.floor(i / 2) * 30, u: fishUse(g, { fill: "#5f7f8a", "stroke-width": 1.2 }) }));
+    grid.forEach(f => placeFish(f.u, f.x + 22, f.y, 52));
+    const key = el("text", { x: 108, y: 380, "text-anchor": "middle", opacity: 0 }, g, "About 10,000 fish");
+    const arrow = el("path", { d: "M196 286 L232 286 M224 278 L234 286 L224 294", fill: "none", stroke: "#1d292b", "stroke-width": 2.5, "stroke-linecap": "round", opacity: 0 }, g);
+    document.getElementById("scene-desc").textContent =
+      "Three small fishing boats come in toward a tender; the first ties alongside and passes its fish aboard while the other two wait. " +
+      "A second tender shows faintly in the distance. Below, the forecast is drawn as ten fish, each standing for 1,000, about 10,000 in all, " +
+      "and the tender's hold is drawn as a box with a dashed line at 50,000 lb. An arrow points from the fish to the hold.";
+
+    const seg = (t, a, b) => ease(clamp01((t - a) / (b - a)));
+    let now = 0, raf = 0;
+    function paint(t) {
+      now = t;
+      crews.forEach(c => c.g.setAttribute("transform", `translate(${lerp(-40 - c.delay / 10, c.to, seg(t, c.delay, 1500 + c.delay))} 112)`));
+      drops.forEach((u, i) => {
+        const k = seg(t, 1500 + i * 180, 2100 + i * 180), x = lerp(196, 262, k), y = 104 - 34 * Math.sin(Math.PI * k);
+        placeFish(u, x, y, 18); u.setAttribute("opacity", k > 0 && k < 1 ? 1 : 0);
+      });
+      lower.setAttribute("opacity", seg(t, 2500, 3100));
+      ghost.setAttribute("opacity", seg(t, 3200, 3900));
+      grid.forEach((f, i) => f.u.setAttribute("opacity", seg(t, 4100 + i * 110, 4400 + i * 110)));
+      key.setAttribute("opacity", seg(t, 5100, 5400));
+      room.setAttribute("opacity", seg(t, 5300, 5700));
+      arrow.setAttribute("opacity", seg(t, 5600, 6000));
+    }
+    return {
+      reset() { cancelAnimationFrame(raf); paint(0); },
+      finish() { cancelAnimationFrame(raf); paint(6000); },
+      runTo(end, done) {
+        cancelAnimationFrame(raf);
+        const from = now, start = performance.now();
+        const tick = ts => {
+          const t = Math.min(end, from + (ts - start));
+          paint(t);
+          if (t < end) raf = requestAnimationFrame(tick); else done();
+        };
+        raf = requestAnimationFrame(tick);
+      },
+    };
+  })();
+
+  // ---------- Steps ----------
+  const KEY = "L: one sockeye's length, in mm. W: its weight, in lb.";
+  const slides = [];
+
+  // 1. Weigh
+  slides.push({
+    tab: "Weigh", title: "How heavy is one sockeye?",
+    premise: "Planning model, illustrative sizes: 68% of fish spent two years at sea, 32% three. Lengths center on 505 and 555 mm (SD 25 mm); W = 4.5 (L/500)³ lb.",
+    problem: "Samplers measure length. The hold fills by weight.",
+    prompt: "Each color is a quarter of the fish, 40 of them. Where does each quarter land on a weight axis?",
+    button: "Convert lengths to weights", again: "Convert again",
+    narration: ["Each fish keeps its color and moves to its weight, 4.5 (L/500)³ lb.", "Every color still holds 40 fish. The longest quarter stretches across the widest span of weights."],
+    figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul>',
+    extra: '<button type="button" class="again cdf" aria-pressed="false">Show as CDFs</button>',
+    more: '<table class="readout"></table>',
+    state: { move: 0, reveal: 0, cdf: false },
+    build() {
+      const svg = this.svg, W = Math.max(300, Math.round(svg.getBoundingClientRect().width));
+      const pad = { l: 60, r: 14 }, plotW = W - pad.l - pad.r, colW = plotW / COLS;
+      const unit = Math.max(4.4, Math.min(7, colW * 0.34)); // px per stacked fish: the largest fish's height
+      const A = { top: 30, h: (STACK_L.max + 3) * unit }, B = { top: 30 + (STACK_L.max + 3) * unit + 70, h: (STACK_W.max + 3) * unit };
+      const H = Math.round(B.top + B.h + 58);
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H); svg.replaceChildren();
+      const g = this.g = { W, H, pad, plotW, colW, unit, A, B };
+      const xL = L => pad.l + plotW * (L - L_LO) / (L_HI - L_LO), xW = w => pad.l + plotW * (w - W_LO) / (W_HI - W_LO);
+      g.xL = xL; g.xW = xW;
+      g.baseA = A.top + A.h; g.baseB = B.top + B.h;
+      // Density scales: a stacked fish stands `unit` px; density d means d × N_FISH × bin fish.
+      g.dA = d => g.baseA - d * N_FISH * L_BIN * unit;
+      g.dB = d => g.baseB - d * N_FISH * W_BIN * unit;
+      g.cA = p => g.baseA - p * A.h; g.cB = p => g.baseB - p * B.h;
+      const axis = (base, ticks, fmt, x, label) => {
+        el("line", { x1: pad.l, x2: W - pad.r, y1: base, y2: base, stroke: "#6a7378" }, svg);
+        ticks.forEach(v => el("text", { x: x(v), y: base + 30, "text-anchor": "middle", class: "tick" }, svg, fmt(v)));
+        el("text", { x: pad.l + plotW / 2, y: base + 50, "text-anchor": "middle", class: "axis-label" }, svg, label);
+      };
+      axis(g.baseA, [450, 500, 550, 600], v => v, xL, "Length (mm)");
+      axis(g.baseB, [3, 4, 5, 6, 7, 8, 9], v => v, xW, "Weight (lb)");
+      this.yAxes = el("g", {}, svg);
+      // Quarter strips just under each axis. The outer quarters run to the last fish.
+      this.stripA = el("g", {}, svg); this.stripB = el("g", {}, svg);
+      const eL = [FISH[0].L, ...Q_EDGES_L, FISH[LAST].L], eW = eL.map(weight);
+      for (let q = 0; q < 4; q++) {
+        el("rect", { x: xL(eL[q]), y: g.baseA + 3, width: xL(eL[q + 1]) - xL(eL[q]) - 1, height: 9, fill: QCOL[q], stroke: "rgba(29,41,43,.45)" }, this.stripA);
+        el("rect", { x: xW(eW[q]), y: g.baseB + 3, width: xW(eW[q + 1]) - xW(eW[q]) - 1, height: 9, fill: QCOL[q], stroke: "rgba(29,41,43,.45)" }, this.stripB);
+      }
+      this.empty = el("text", { x: pad.l + plotW / 2, y: B.top + B.h / 2, "text-anchor": "middle", class: "tick" }, svg, "No weights yet");
+      this.curveA = el("g", {}, svg); this.curveB = el("g", {}, svg);
+      this.ghost = el("g", {}, svg); this.movers = el("g", {}, svg);
+      this.labels = el("g", {}, svg);
+      const width = f => colW * (0.62 + 0.36 * (f.L - L_LO) / (L_HI - L_LO)); // proportional to L
+      this.pos = FISH.map((f, i) => {
+        const a = STACK_L.slot[i], b = STACK_W.slot[i];
+        return { w: width(f), ax: pad.l + (a.c + 0.5) * colW, ay: g.baseA - (a.k + 0.5) * unit, bx: pad.l + (b.c + 0.5) * colW, by: g.baseB - (b.k + 0.5) * unit,
+          delay: 600 * (f.L - FISH[0].L) / (FISH[LAST].L - FISH[0].L) };
+      });
+      this.ghostUses = FISH.map((f, i) => { const u = fishUse(this.ghost, {}); placeFish(u, this.pos[i].ax, this.pos[i].ay, this.pos[i].w, QCOL[f.q]); return u; });
+      this.moverUses = FISH.map((f, i) => { const u = fishUse(this.movers, {}); placeFish(u, this.pos[i].ax, this.pos[i].ay, this.pos[i].w, QCOL[f.q]); return u; });
+      this.drawCurves();
+    },
+    drawCurves() {
+      const g = this.g, cdf = this.state.cdf;
+      this.curveA.replaceChildren(); this.curveB.replaceChildren(); this.yAxes.replaceChildren(); this.labels.replaceChildren();
+      const yTick = (y, label) => el("text", { x: g.pad.l - 8, y: y + 4, "text-anchor": "end", class: "tick" }, this.yAxes, label);
+      const grid = (y, layer) => el("line", { x1: g.pad.l, x2: g.W - g.pad.r, y1: y, y2: y, stroke: "#e3e5e1" }, layer);
+      const yLabel = (panel, text) => el("text", { x: 14, y: panel.top + panel.h / 2, "text-anchor": "middle", class: "axis-label", transform: `rotate(-90 14 ${panel.top + panel.h / 2})` }, this.yAxes, text);
+      const path = (layer, x, y, lo, hi, f, attrs) => {
+        let d = ""; for (let i = 0; i <= 120; i++) { const v = lo + (hi - lo) * i / 120; d += (i ? "L" : "M") + x(v).toFixed(1) + " " + y(f(v)).toFixed(1); }
+        return el("path", Object.assign({ d, fill: "none" }, attrs), layer);
+      };
+      const eL = [L_LO, ...Q_EDGES_L, L_HI], eW = [W_LO, ...Q_EDGES_W, W_HI];
+      if (cdf) {
+        [0.25, 0.5, 0.75, 1].forEach(p => { grid(g.cA(p), this.yAxes); grid(g.cB(p), this.yAxes); yTick(g.cA(p), p.toFixed(2)); yTick(g.cB(p), p.toFixed(2)); });
+        for (let q = 0; q < 4; q++) {
+          path(this.curveA, g.xL, g.cA, eL[q], eL[q + 1], L => F_L(L), { stroke: QCOL[q], "stroke-width": 5, "stroke-linecap": "round" });
+          path(this.curveB, g.xW, g.cB, eW[q], eW[q + 1], F_W, { stroke: QCOL[q], "stroke-width": 5, "stroke-linecap": "round" });
+        }
+        yLabel(g.A, "CDF"); yLabel(g.B, "CDF");
+      } else {
+        [0.005, 0.01].forEach(d => yTick(g.dA(d), String(d)));
+        [0.1, 0.2, 0.3, 0.4].forEach(d => yTick(g.dB(d), String(d)));
+        path(this.curveA, g.xL, g.dA, L_LO, L_HI, L => fYoung(L), { stroke: "#1d292b", "stroke-width": 1.5, "stroke-dasharray": "5 4" });
+        path(this.curveA, g.xL, g.dA, L_LO, L_HI, L => fOld(L), { stroke: "#1d292b", "stroke-width": 1.5, "stroke-dasharray": "5 4" });
+        path(this.curveA, g.xL, g.dA, L_LO, L_HI, L => f_L(L), { stroke: "#1d292b", "stroke-width": 2 });
+        path(this.curveB, g.xW, g.dB, W_LO, W_HI, f_W, { stroke: "#1d292b", "stroke-width": 2 });
+        // The two ocean-age groups, named where their humps sit.
+        el("text", { x: g.xL(PLAN.my) - 8, y: g.dA(f_L(PLAN.my)) - 8, "text-anchor": "end", class: "mark-label" }, this.labels, "Younger");
+        el("text", { x: g.xL(PLAN.mo + 14), y: g.dA(f_L(PLAN.mo + 14)) - 10, "text-anchor": "start", class: "mark-label" }, this.labels, "Older");
+        yLabel(g.A, "Density"); yLabel(g.B, "Density");
+      }
+    },
+    paint() {
+      if (!this.g) return; // not drawn yet: the panel has never been shown
+      const { move, reveal, cdf } = this.state, T = 1500, DUR = 900;
+      const fishOn = !cdf;
+      this.ghost.setAttribute("opacity", fishOn ? (move > 0 ? 0.3 : 1) : 0);
+      this.movers.setAttribute("opacity", fishOn && move > 0 ? 1 : 0);
+      if (move > 0) this.pos.forEach((p, i) => {
+        const t = ease(clamp01((move * T - p.delay) / DUR));
+        const u = this.moverUses[i], h = p.w * FISH_ASPECT;
+        u.setAttribute("x", (lerp(p.ax, p.bx, t) - p.w / 2).toFixed(2));
+        u.setAttribute("y", (lerp(p.ay, p.by, t) - h / 2).toFixed(2));
+      });
+      this.curveB.setAttribute("opacity", reveal);
+      this.stripB.setAttribute("opacity", reveal);
+      this.empty.setAttribute("opacity", move > 0 ? 0 : 1);
+    },
+    view(after) {
+      Object.assign(this.state, after ? { move: 1, reveal: 1 } : { move: 0, reveal: 0 });
+      const ul = this.q(".legend");
+      ul.replaceChildren(...QNAME.map((n, q) => { const li = html("li"); const s = html("span", { className: "swatch" }); s.style.background = QCOL[q]; li.append(s, n); return li; }));
+      ul.append(html("li", {}, this.state.cdf ? "Each colored stretch of a CDF climbs by one quarter."
+        : "Dashed curves: younger and older fish. Each fish is drawn at its own length."));
+      const rows = SPANS.map((s, q) => `<tr><th scope="row"><span class="swatch" style="background:${QCOL[q]}"></span> ${q + 1}</th><td>${Math.round(s.L)}</td>` +
+        (after ? `<td class="live">${f2(s.W)}</td>` : "") + "</tr>").join("");
+      this.q(".readout").innerHTML = `<caption class="sr-only">What each quarter's 40 fish span</caption><thead><tr><th scope="col">Quarter</th><th scope="col">Length span (mm)</th>` +
+        (after ? '<th scope="col">Weight span (lb)</th>' : "") + `</tr></thead><tbody>${rows}</tbody>`;
+      const head = after ? ["Column", "Lengths (mm)", "Fish", "Weights (lb)", "Fish"] : ["Column", "Lengths (mm)", "Fish"];
+      const body = Array.from({ length: COLS }, (_, c) => {
+        const r = [c + 1, (L_LO + c * L_BIN) + " to " + (L_LO + (c + 1) * L_BIN), STACK_L.cols[c].length];
+        if (after) r.push(f2(W_LO + c * W_BIN) + " to " + f2(W_LO + (c + 1) * W_BIN), STACK_W.cols[c].length);
+        return r;
+      });
+      dataTable(this.table, "Fish per column", head, body);
+      const spanText = "The quarters' fish span " + SPANS.map(s => Math.round(s.L)).join(", ") + " mm of length";
+      this.svg.setAttribute("aria-label", after
+        ? "Two stacked charts. Top: 160 fish by length, two overlapping humps, a tall one for younger fish near 505 mm and a lower one for older fish near 555 mm, colored in four quarters of 40 fish. Bottom: the same fish by weight, from " + f2(FISH[0].w) + " to " + f2(FISH[LAST].w) + " lb. " + spanText + " and " + SPANS.map(s => f2(s.W)).join(", ") + " lb of weight."
+        : "Top: 160 fish by length, two overlapping humps, a tall one for younger fish near 505 mm and a lower one for older fish near 555 mm, colored in four quarters of 40 fish. " + spanText + ". Bottom: an empty weight axis from 2.6 to 9 lb.");
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(1500, t => this.set({ move: t }));
+      await wait(250);
+      this.say(this.narration[1]);
+      await animate(600, t => this.set({ reveal: t }));
+      await wait(500);
+    },
+    wire() {
+      const b = this.q(".cdf");
+      b.addEventListener("click", () => {
+        this.state.cdf = !this.state.cdf;
+        b.setAttribute("aria-pressed", String(this.state.cdf));
+        b.textContent = this.state.cdf ? "Show the fish" : "Show as CDFs";
+        this.drawCurves(); this.view(this.after); this.paint();
+      });
+    },
+    changed: `Weight is a function of length, so it is random too. Each color still holds 40 fish, but the cube stretches the heavy end: the longest quarter spans ${f1(RATIO_L)} times the shortest quarter's lengths and ${f1(RATIO_W)} times its weights.`,
+    small: "The CDF method: P(W ≤ w) = P(L ≤ 500 (w/4.5)^(1/3)). Differentiate it for the PDF.",
+    notes: () => `<p>Write ℓ(w) = 500 (w/4.5)<sup>1/3</sup>, the length of a fish that weighs w. Weight increases with length, so F<sub>W</sub>(w) = P(W ≤ w) = P(L ≤ ℓ(w)) = F<sub>L</sub>(ℓ(w)).</p>
+      <p>Differentiate: f<sub>W</sub>(w) = f<sub>L</sub>(ℓ(w)) · ℓ′(w), with ℓ′(w) = ℓ(w)/(3w).</p>
+      <p>F<sub>L</sub> mixes the two groups: F<sub>L</sub>(ℓ) = 0.68 Φ((ℓ − 505)/25) + 0.32 Φ((ℓ − 555)/25).</p>
+      <p>One fish: mean ${f2(mu)} lb, SD ${f2(Math.sqrt(sigma2))} lb. Younger fish average ${f2(W_YOUNG)} lb and older fish ${f2(W_OLD)} lb, and 0.68 × ${f2(W_YOUNG)} + 0.32 × ${f2(W_OLD)} = ${f2(mu)}.</p>`,
+  });
+
+  // ---------- Steps 2 to 5: seeded draws from the stated model ----------
+  // Normal scores by Box–Muller, two per pair of uniforms.
+  function normals(r) { let spare = null; return () => { if (spare !== null) { const s = spare; spare = null; return s; }
+    const u = 1 - r(), v = r(), m = Math.sqrt(-2 * Math.log(u)); spare = m * Math.sin(2 * Math.PI * v); return m * Math.cos(2 * Math.PI * v); }; }
+  const drawW = (r, z, s = PLAN) => weight((r() < s.q ? s.my : s.mo) + SD_L * z());
+  // 2024's run: 80% younger (real), group means fitted to the real 4.19 and 5.56 lb.
+  const fitLen = target => { let lo = 300, hi = 800; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; if (EW(m) < target) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const Y2024 = { q: 0.8, my: fitLen(4.19), mo: fitLen(5.56) };
+  const momentsOf = s => { const a = EW(s.my), b = EW(s.mo), m = s.q * a + (1 - s.q) * b; return { a, b, m, v: s.q * EW2(s.my) + (1 - s.q) * EW2(s.mo) - m * m }; };
+  const M24 = momentsOf(Y2024);
+
+  // Pair: the sum's PDF by convolution (Simpson's rule), and 2X's PDF by scaling.
+  const fSum = s => { const lo = 1.2, hi = s - 1.2; if (hi <= lo) return 0; const n = 240, h = (hi - lo) / n; let acc = 0;
+    for (let i = 0; i <= n; i++) { const x = lo + i * h; acc += (i === 0 || i === n ? 1 : i % 2 ? 4 : 2) * f_W(x) * f_W(s - x); } return acc * h / 3; };
+  const f2X = y => f_W(y / 2) / 2;
+  const S_MIN = 5, S_MAX = 18, S_BINS = 26, S_BIN = (S_MAX - S_MIN) / S_BINS;
+  const PAIRS = (() => { const r = rng(SEED * 11 + 3), z = normals(r); return Array.from({ length: 400 }, () => ({ a: drawW(r, z), b: drawW(r, z) })); })();
+  function dotStack(values, lo, bin, nb) {
+    const cols = Array.from({ length: nb }, () => []);
+    values.forEach((v, i) => cols[Math.min(nb - 1, Math.max(0, Math.floor((v - lo) / bin)))].push(i));
+    const slot = [];
+    cols.forEach((list, c) => list.sort((a, b) => values[a] - values[b]).forEach((i, k) => { slot[i] = { c, k }; }));
+    return { cols, slot };
+  }
+  const STACK_2X = dotStack(PAIRS.map(p => 2 * p.a), S_MIN, S_BIN, S_BINS);
+  const STACK_SUM = dotStack(PAIRS.map(p => p.a + p.b), S_MIN, S_BIN, S_BINS);
+  const SD1 = Math.sqrt(sigma2), SD_2X = 2 * SD1, SD_PAIR = Math.SQRT2 * SD1;
+
+  // Shared mix: 30 windows of exactly 10,000 fish. Each window draws its own younger share
+  // q = 0.68 + (mix SD) × z, and every fish in it is younger when its uniform falls below q.
+  // Sorting each window's fish by that uniform makes any q a prefix: total = younger prefix + older rest.
+  const N_FIX = N_MEAN, MIX_MAX = 0.15;
+  const mixSD = sq => Math.sqrt(N_FIX * sigma2 + N_FIX * (N_FIX - 1) * (W_YOUNG - W_OLD) ** 2 * sq * sq);
+  const mixRho = sq => (W_YOUNG - W_OLD) ** 2 * sq * sq / sigma2;
+  const E_FIX = N_FIX * mu;
+  const MIXW = (() => {
+    const r = rng(SEED * 13 + 5), z = normals(r);
+    return Array.from({ length: 30 }, () => {
+      const zw = z(), jy = r(), u = new Float64Array(N_FIX), zz = new Float64Array(N_FIX);
+      for (let i = 0; i < N_FIX; i++) { u[i] = r(); zz[i] = z(); }
+      const order = Array.from(u.keys()).sort((i, j) => u[i] - u[j]);
+      const us = new Float64Array(N_FIX), yc = new Float64Array(N_FIX + 1), oc = new Float64Array(N_FIX + 1);
+      order.forEach((i, k) => { us[k] = u[i]; yc[k + 1] = yc[k] + weight(PLAN.my + SD_L * zz[i]); oc[k + 1] = oc[k] + weight(PLAN.mo + SD_L * zz[i]); });
+      return { zw, jy, us, yc, oc };
+    });
+  })();
+  const windowQ = (w, sq) => Math.max(0, Math.min(1, PLAN.q + sq * w.zw));
+  const windowTotal = (w, sq) => { const q = windowQ(w, sq); let lo = 0, hi = N_FIX; while (lo < hi) { const m = (lo + hi) >> 1; if (w.us[m] < q) lo = m + 1; else hi = m; } return w.yc[lo] + w.oc[N_FIX] - w.oc[lo]; };
+
+  // Count: negative binomial with mean 10,000 and SD 1,000 exactly (not named on the page).
+  function nbPmf(mean, sd, max) {
+    const r = mean ** 2 / (sd ** 2 - mean), p = r / (r + mean), a = new Float64Array(max + 1);
+    a[0] = Math.exp(r * Math.log(p));
+    for (let k = 0; k < max; k++) a[k + 1] = a[k] * (k + r) / (k + 1) * (1 - p);
+    return a;
+  }
+  const N_MAX = 16000, countPmf = nbPmf(N_MEAN, 1000, N_MAX);
+  const countCdf = (() => { const c = new Float64Array(N_MAX + 1); let s = 0; countPmf.forEach((p, k) => { s += p; c[k] = s; }); return c; })();
+  const countMoments = (() => { let s = 0, m = 0, m2 = 0; countPmf.forEach((p, k) => { s += p; m += k * p; m2 += k * k * p; }); return { total: s, mean: m, variance: m2 - m * m }; })();
+  const drawCount = u => { let lo = 0, hi = N_MAX; while (lo < hi) { const m = (lo + hi) >> 1; if (countCdf[m] < u) lo = m + 1; else hi = m; } return lo; };
+  const N_LO = 6500, N_HI = 13500, N_BIN = 100;
+  const COUNT_BINS = Array.from({ length: (N_HI - N_LO) / N_BIN }, (_, i) => { const lo = N_LO + i * N_BIN; let p = 0; for (let k = lo; k < lo + N_BIN; k++) p += countPmf[k]; return { lo, p }; });
+
+  // Forecast: 400 windows in two stages, a count and then that many fish. Both scenarios use the same
+  // uniforms and normal scores, so each dot moves when the scenario changes. Built on first use.
+  const SCEN = {
+    plan: { label: "Planning year", s: PLAN, mom: { m: mu, v: sigma2 } },
+    y2024: { label: "2024's run", s: Y2024, mom: M24 },
+  };
+  for (const sc of Object.values(SCEN)) {
+    sc.E = N_MEAN * sc.mom.m; sc.varW = N_MEAN * sc.mom.v; sc.varC = sc.mom.m ** 2 * 1000 ** 2;
+    sc.sd = Math.sqrt(sc.varW + sc.varC); sc.share = sc.varC / (sc.varW + sc.varC);
+  }
+  let FC = null;
+  function forecastWindows() {
+    if (FC) return FC;
+    // Its own seed: seed 31's 400 windows averaged 9,880 fish, 2.4 standard errors low, and showed 226 and 31
+    // overflows against the long-run 61% and 12%. Seed 7 gives 250 and 48 of 400. ?seed= still overrides.
+    const r = rng((params.get("seed") ? SEED : 7) * 17 + 7), z = normals(r);
+    FC = Array.from({ length: 400 }, () => {
+      const n = drawCount(r()), jy = r(); let tp = 0, t4 = 0;
+      for (let i = 0; i < n; i++) { const u = r(), e = SD_L * z(); tp += weight((u < PLAN.q ? PLAN.my : PLAN.mo) + e); t4 += weight((u < Y2024.q ? Y2024.my : Y2024.mo) + e); }
+      return { n, jy, plan: tp, y2024: t4 };
+    });
+    for (const k of Object.keys(SCEN)) SCEN[k].over = FC.filter(w => w[k] > ROOM).length;
+    return FC;
+  }
+
+  // ---------- Fixtures for steps 2 to 5 ----------
+  checks.push(
+    ["2024 groups", close(Y2024.my, 486.964, 0.01) && close(Y2024.mo, 535.361, 0.01) && close(M24.m, 4.464, 1e-6) && close(Math.sqrt(M24.v), 0.8675, 5e-4)],
+    ["pair SDs", close(SD_2X, 2.0517, 5e-4) && close(SD_PAIR, 1.4508, 5e-4) && close(2 * mu, 10.3146, 5e-4)],
+    ["sum PDF integrates to 1", (() => { let a = 0; const n = 600; for (let i = 0; i < n; i++) a += fSum(3 + (i + 0.5) * 20 / n); return close(a * 20 / n, 1, 2e-3); })()],
+    ["shared mix", close(mixSD(0), 102.58, 0.01) && close(mixSD(0.05), 767.53, 0.01) && close(mixSD(0.1), 1524.74, 0.01) && close(mixSD(0.15), 2284.23, 0.01) && close(mixRho(0.05), 0.0054985, 1e-6)],
+    ["count PMF", close(countMoments.total, 1, 1e-6) && close(countMoments.mean, 10000, 0.01) && close(countMoments.variance, 1e6, 20)],
+    ["expected loads", close(9000 * mu, 46415.49, 0.01) && close(SCEN.plan.E, 51572.77, 0.01) && close(SCEN.y2024.E, 44640, 0.01)],
+    ["variance parts", close(SCEN.plan.varW, 10523.45, 0.01) && close(SCEN.plan.varC, 26597508.1, 0.5) && close(SCEN.plan.sd, 5158.30, 0.01) && close(SCEN.y2024.varW, 7525.28, 0.01) && close(SCEN.y2024.sd, 4464.84, 0.01)],
+  );
+  checks.slice(-7).forEach(([name, ok]) => console.assert(ok, "fixture drifted: " + name));
+
+  // ---------- Shared chart helpers (steps 2 to 5) ----------
+  function axes(svg, o) {
+    const W = Math.max(300, Math.round(svg.getBoundingClientRect().width));
+    const pad = Object.assign({ l: 60, r: 14, t: 24, b: 52 }, o.pad || {});
+    const H = o.height, plotW = W - pad.l - pad.r, plotH = H - pad.t - pad.b;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H); svg.replaceChildren();
+    const g = { W, H, pad, plotW, plotH, top: pad.t, base: pad.t + plotH };
+    g.x = v => pad.l + plotW * (v - o.xMin) / (o.xMax - o.xMin);
+    g.y = v => pad.t + plotH * (1 - v / o.yMax);
+    for (const t of o.yTicks || []) {
+      el("line", { x1: pad.l, x2: W - pad.r, y1: g.y(t), y2: g.y(t), stroke: "#e3e5e1" }, svg);
+      el("text", { x: pad.l - 8, y: g.y(t) + 4, "text-anchor": "end", class: "tick" }, svg, o.yFmt ? o.yFmt(t) : String(t));
+    }
+    el("line", { x1: pad.l, x2: W - pad.r, y1: g.base, y2: g.base, stroke: "#6a7378" }, svg);
+    for (const v of o.xTicks || []) el("text", { x: g.x(v), y: g.base + 20, "text-anchor": "middle", class: "tick" }, svg, o.xFmt ? o.xFmt(v) : String(v));
+    if (o.xLabel) g.xLabel = el("text", { x: pad.l + plotW / 2, y: H - 10, "text-anchor": "middle", class: "axis-label" }, svg, o.xLabel);
+    if (o.yLabel) el("text", { x: 14, y: pad.t + plotH / 2, "text-anchor": "middle", class: "axis-label", transform: `rotate(-90 14 ${pad.t + plotH / 2})` }, svg, o.yLabel);
+    return g;
+  }
+  const curvePath = (g, f, lo, hi, n = 200) => { let d = ""; for (let i = 0; i <= n; i++) { const v = lo + (hi - lo) * i / n; d += (i ? "L" : "M") + g.x(v).toFixed(1) + " " + g.y(f(v)).toFixed(1); } return d; };
+  function legendItems(ul, items) {
+    ul.replaceChildren(...items.map(([name, color, style]) => {
+      const li = html("li");
+      if (color) {
+        const s = html("span", { className: "swatch" }); s.style.background = color;
+        if (style === "line" || style === "dash") Object.assign(s.style, { background: "transparent", border: "0", borderTop: `3px ${style === "dash" ? "dashed" : "solid"} ${color}`, borderRadius: "0", height: "0" });
+        li.append(s);
+      }
+      li.append(name); return li;
+    }));
+  }
+  const PURPLE = "#6f4590", PURPLE_DOT = "#b9a1cf", TEAL = "#1f6f8b", TEAL_DOT = "#86b8cb";
+  const BLUE = "#2f6f9f", GOLD = "#8a5f0e", GOLD_FILL = "#d9a640", RED = "#7d2a33";
+  const f3 = v => v.toFixed(3);
+  const lb = v => int(v) + " lb";
+
+  // 2. Pair
+  slides.push({
+    tab: "Pair", title: "What do two fish weigh?",
+    key: "X, X₁, X₂: single fish weights, in lb, each with mean μ = " + f2(mu) + " and variance σ² = " + f2(sigma2) + ".",
+    problem: "A quick estimate weighs one fish and doubles it, as if two fish were one fish counted twice.",
+    prompt: "Two different fish have the same mean total, " + f2(2 * mu) + " lb. Do they have the same spread?",
+    button: "Weigh two different fish", again: "Weigh again",
+    narration: ["Each dot keeps its first fish and swaps the copy for a second fish.", "Light and heavy fish often land in the same pair, so totals crowd toward the middle."],
+    figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul>',
+    more: '<table class="readout"></table>',
+    state: { m: 0, curve: 0 },
+    build() {
+      const maxC = Math.max(...STACK_2X.cols.map(c => c.length), ...STACK_SUM.cols.map(c => c.length));
+      const yMax = Math.max(0.32, (maxC + 1) / (400 * S_BIN));
+      const g = this.g = axes(this.svg, { height: 370, pad: { t: 72 }, xMin: S_MIN, xMax: S_MAX, yMax, xTicks: [6, 8, 10, 12, 14, 16, 18], yTicks: [0.1, 0.2, 0.3], xLabel: "Total weight of the pair (lb)", yLabel: "Density" });
+      const colW = g.plotW / S_BINS, dotH = g.plotH / (400 * S_BIN) / yMax, r = Math.max(1.5, Math.min(colW * 0.42, dotH * 0.5));
+      this.dots = el("g", {}, this.svg);
+      el("path", { d: curvePath(g, f2X, S_MIN, S_MAX), fill: "none", stroke: PURPLE, "stroke-width": 2.5, "stroke-dasharray": "7 4" }, this.svg);
+      this.sumCurve = el("path", { d: curvePath(g, fSum, S_MIN, S_MAX), fill: "none", stroke: TEAL, "stroke-width": 3 }, this.svg);
+      this.pos = PAIRS.map((p, i) => {
+        const a = STACK_2X.slot[i], b = STACK_SUM.slot[i];
+        return { ax: g.pad.l + (a.c + 0.5) * colW, ay: g.base - (a.k + 0.5) * dotH, bx: g.pad.l + (b.c + 0.5) * colW, by: g.base - (b.k + 0.5) * dotH, delay: ((i * 37) % 400) / 400 * 500 };
+      });
+      this.dotEls = this.pos.map(p => el("circle", { cx: p.ax, cy: p.ay, r, fill: PURPLE_DOT }, this.dots));
+      // Spread brackets above the plot: the mean ± one SD, for each way of weighing.
+      const bracket = (y, sd, color, label) => {
+        const gg = el("g", {}, this.svg), x1 = g.x(2 * mu - sd), x2 = g.x(2 * mu + sd);
+        el("path", { d: `M${x1} ${y - 6} V${y} H${x2} V${y - 6}`, fill: "none", stroke: color, "stroke-width": 2.5 }, gg);
+        el("circle", { cx: g.x(2 * mu), cy: y, r: 3.5, fill: color }, gg);
+        el("text", { x: x2 + 8, y: y + 4, class: "mark-label", fill: color }, gg, label);
+        return gg;
+      };
+      el("line", { x1: g.x(2 * mu), x2: g.x(2 * mu), y1: g.top - 52, y2: g.base, stroke: "#6a7378", "stroke-dasharray": "3 4" }, this.svg);
+      bracket(g.top - 40, SD_2X, PURPLE, "SD " + f2(SD_2X) + " lb");
+      this.br2 = bracket(g.top - 14, SD_PAIR, TEAL, "SD " + f2(SD_PAIR) + " lb");
+    },
+    paint() {
+      if (!this.g) return;
+      const { m, curve } = this.state, T = 1000, DUR = 700;
+      this.pos.forEach((p, i) => {
+        const t = ease(clamp01((m * T - p.delay) / DUR)), c = this.dotEls[i];
+        c.setAttribute("cx", lerp(p.ax, p.bx, t).toFixed(2));
+        c.setAttribute("cy", (lerp(p.ay, p.by, t) - Math.sin(Math.PI * t) * 26).toFixed(2));
+        c.setAttribute("fill", t < 0.5 ? PURPLE_DOT : TEAL_DOT);
+      });
+      this.sumCurve.setAttribute("opacity", curve);
+      this.br2.setAttribute("opacity", curve);
+    },
+    view(after) {
+      Object.assign(this.state, after ? { m: 1, curve: 1 } : { m: 0, curve: 0 });
+      legendItems(this.q(".legend"), [
+        ["One fish counted twice, 2X", PURPLE, "dash"],
+        ...(after ? [["Two different fish, X₁ + X₂", TEAL, "line"]] : []),
+        ["Each dot is one of 400 simulated " + (after ? "pairs" : "doubled fish") + ". Brackets mark the mean ± one SD.", null],
+      ]);
+      const row = (q, a, b) => `<tr><th scope="row">${q}</th><td>${a}</td>${after ? `<td class="live">${b}</td>` : ""}</tr>`;
+      this.q(".readout").innerHTML = `<caption class="sr-only">Two ways to weigh a pair</caption><thead><tr><th scope="col"></th><th scope="col">One fish twice</th>${after ? '<th scope="col">Two fish</th>' : ""}</tr></thead><tbody>` +
+        row("Mean (lb)", f2(2 * mu), f2(2 * mu)) + row("Variance (lb²)", "4σ² = " + f2(4 * sigma2), "2σ² = " + f2(2 * sigma2)) + row("SD (lb)", f2(SD_2X), f2(SD_PAIR)) + "</tbody>";
+      dataTable(this.table, "Simulated totals per " + S_BIN + " lb column", after ? ["Total (lb)", "One fish twice", "Two fish"] : ["Total (lb)", "One fish twice"],
+        Array.from({ length: S_BINS }, (_, c) => { const r = [f1(S_MIN + c * S_BIN) + " to " + f1(S_MIN + (c + 1) * S_BIN), STACK_2X.cols[c].length]; if (after) r.push(STACK_SUM.cols[c].length); return r; }));
+      this.svg.setAttribute("aria-label", after
+        ? "Both have mean " + f2(2 * mu) + " lb. The dashed curve for one fish counted twice is wide and leans right. The solid curve for two different fish is narrower and taller; the 400 simulated pairs pile up under it. SD " + f2(SD_2X) + " lb against " + f2(SD_PAIR) + " lb."
+        : "Density of one fish's weight doubled, from about 6 to 17 lb, peaking near 9 lb with a long right tail. 400 simulated doubled fish pile up under the curve, mean " + f2(2 * mu) + " lb, SD " + f2(SD_2X) + " lb.");
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(1300, t => this.set({ m: t }));
+      this.say(this.narration[1]);
+      await animate(600, t => this.set({ curve: t }));
+      await wait(400);
+    },
+    changed: "Two different fish share the mean, but they spread less: SD " + f2(SD_PAIR) + " lb, not " + f2(SD_2X) + ". Var(X₁ + X₂) = 2σ², while Var(2X) = 4σ².",
+    notes: () => `<p>For independent X₁ and X₂, the PDF of S = X₁ + X₂ is the convolution f<sub>S</sub>(s) = ∫ f<sub>X</sub>(x) f<sub>X</sub>(s − x) dx. The sliding-convolution interactive in Lec. 12 shows this integral at work.</p>
+      <p>E[S] = 2μ = ${f2(2 * mu)} lb in both cases. Var(X₁ + X₂) = 2σ² because the two weights are independent; Var(2X) = 4σ² because doubling one weight doubles every deviation.</p>`,
+  });
+
+  // 3. Shared mix
+  const T3_LO = 44000, T3_HI = 59000;
+  slides.push({
+    tab: "Shared mix", title: "What if the whole window runs young?",
+    key: "q: the younger share in one delivery window. Sₙ: the total weight of n = 10,000 fish. ρ: the correlation between two fish's weights.",
+    premise: "Fix the count at 10,000 fish for now. If every fish is independent, the total has SD " + lb(mixSD(0)) + ".",
+    problem: "That assumes one fish's weight says nothing about the next. But fish delivered together come from the same part of the run, and they share its age mix.",
+    prompt: "What happens to the spread when the younger share itself is uncertain?",
+    button: "Let the age mix vary", again: "Vary it again",
+    narration: ["Each window draws its own younger share, 68% give or take 5 points, and all 10,000 fish in it share that share.", "A window that runs young is light all through, so whole windows swing together."],
+    figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul>',
+    extra: `<label class="rho"><span>How uncertain is the younger share? SD <output>0</output> points</span><input type="range" min="0" max="${MIX_MAX}" step="0.01" value="0" disabled></label>`,
+    more: '<table class="readout"></table>',
+    state: { sq: 0 },
+    build() {
+      const svg = this.svg, W = Math.max(300, Math.round(svg.getBoundingClientRect().width));
+      const pad = { l: 20, r: 20 }, plotW = W - pad.l - pad.r;
+      const Q = { top: 36, h: 64 }, T = { top: 36 + 64 + 96, h: 110 };
+      const H = T.top + T.h + 52;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H); svg.replaceChildren();
+      const g = this.g = { W, H, pad, plotW, Q, T };
+      g.qx = v => pad.l + plotW * (v - 0.3) / (1 - 0.3);
+      g.tx = v => pad.l + plotW * (v - T3_LO) / (T3_HI - T3_LO);
+      el("text", { x: pad.l, y: Q.top - 14, class: "mark-label" }, svg, "Each window's younger share, q");
+      el("line", { x1: g.qx(PLAN.q), x2: g.qx(PLAN.q), y1: Q.top, y2: Q.top + Q.h, stroke: "#6a7378", "stroke-dasharray": "3 4" }, svg);
+      el("line", { x1: pad.l, x2: W - pad.r, y1: Q.top + Q.h, y2: Q.top + Q.h, stroke: "#6a7378" }, svg);
+      [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].forEach(v => el("text", { x: g.qx(v), y: Q.top + Q.h + 18, "text-anchor": "middle", class: "tick" }, svg, Math.round(v * 100) + "%"));
+      el("text", { x: pad.l, y: T.top - 14, class: "mark-label" }, svg, "The same 30 windows: total weight of 10,000 fish");
+      this.band = el("rect", { y: T.top, height: T.h, fill: "#dbe3f1" }, svg);
+      this.bandLabel = el("text", { y: T.top + 16, "text-anchor": "middle", class: "mark-label", fill: "#34508f" }, svg);
+      el("line", { x1: g.tx(E_FIX), x2: g.tx(E_FIX), y1: T.top, y2: T.top + T.h, stroke: "#6a7378", "stroke-dasharray": "3 4" }, svg);
+      el("line", { x1: pad.l, x2: W - pad.r, y1: T.top + T.h, y2: T.top + T.h, stroke: "#6a7378" }, svg);
+      [45000, 50000, 55000].forEach(v => el("text", { x: g.tx(v), y: T.top + T.h + 20, "text-anchor": "middle", class: "tick" }, svg, int(v)));
+      el("text", { x: pad.l + plotW / 2, y: H - 10, "text-anchor": "middle", class: "axis-label" }, svg, "Total weight (lb)");
+      this.qDots = MIXW.map(() => el("circle", { r: 4.5, fill: "#2c7a96", stroke: "#fff", "stroke-width": 1 }, svg));
+      this.tDots = MIXW.map(() => el("circle", { r: 4.5, fill: "#34508f", stroke: "#fff", "stroke-width": 1 }, svg));
+    },
+    paint() {
+      if (!this.g) return;
+      const g = this.g, sq = this.state.sq, sd = mixSD(sq);
+      MIXW.forEach((w, i) => {
+        const cy = jy => (jy + 0.12) / 1.24;
+        this.qDots[i].setAttribute("cx", g.qx(windowQ(w, sq)).toFixed(1)); this.qDots[i].setAttribute("cy", (g.Q.top + 8 + cy(w.jy) * (g.Q.h - 16)).toFixed(1));
+        const t = Math.max(T3_LO, Math.min(T3_HI, windowTotal(w, sq)));
+        this.tDots[i].setAttribute("cx", g.tx(t).toFixed(1)); this.tDots[i].setAttribute("cy", (g.T.top + 26 + cy(w.jy) * (g.T.h - 34)).toFixed(1));
+      });
+      const x1 = g.tx(Math.max(T3_LO, E_FIX - sd)), x2 = g.tx(Math.min(T3_HI, E_FIX + sd));
+      this.band.setAttribute("x", x1); this.band.setAttribute("width", Math.max(1, x2 - x1));
+      this.bandLabel.setAttribute("x", g.tx(E_FIX)); this.bandLabel.textContent = "± " + lb(sd);
+      this.q(".rho output").textContent = Math.round(sq * 100);
+      const live = this.q(".readout .yours");
+      if (live) live.innerHTML = `<th scope="row">Slider, ${Math.round(sq * 100)} points</th><td>${mixRho(sq).toFixed(4)}</td><td>${int(sd)}</td>`;
+      this.svg.setAttribute("aria-label", "Top: 30 delivery windows' younger shares, " + (sq ? "spread around 68% with SD " + Math.round(sq * 100) + " points" : "all exactly 68%") +
+        ". Bottom: the same windows' total weight of 10,000 fish; the shaded band is the mean, " + lb(E_FIX) + ", plus or minus one SD, " + lb(sd) + ".");
+    },
+    totalsTable() { dataTable(this.table, "Simulated windows of 10,000 fish", ["Window", "Younger share", "Total (lb)"], MIXW.map((w, i) => [i + 1, Math.round(100 * windowQ(w, this.state.sq)) + "%", int(windowTotal(w, this.state.sq))])); },
+    view(after) {
+      this.state.sq = after ? 0.05 : 0;
+      const slider = this.q(".rho input");
+      slider.value = this.state.sq; slider.disabled = !after;
+      legendItems(this.q(".legend"), [["Each dot is one simulated window. Shaded band: the mean ± one SD of the total.", null]]);
+      const rows = [["Independent, fixed 68%", 0, mixSD(0)], ...(after ? [["SD 5 points", mixRho(0.05), mixSD(0.05)], ["SD 10 points", mixRho(0.1), mixSD(0.1)]] : [])];
+      this.q(".readout").innerHTML = '<caption class="sr-only">SD of the total weight of 10,000 fish</caption><thead><tr><th scope="col">Younger share</th><th scope="col">ρ</th><th scope="col">SD (lb)</th></tr></thead><tbody>' +
+        rows.map(([a, r, s]) => `<tr><th scope="row">${a}</th><td>${r ? r.toFixed(4) : "0"}</td><td>${int(s)}</td></tr>`).join("") + (after ? '<tr class="live yours"></tr>' : "") + "</tbody>";
+      this.totalsTable();
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(1600, t => this.set({ sq: 0.05 * ease(t) }));
+      this.say(this.narration[1]);
+      await wait(1200);
+    },
+    wire() {
+      this.q(".rho input").addEventListener("input", e => { this.state.sq = Number(e.target.value); this.paint(); this.totalsTable(); });
+    },
+    changed: "Fish delivered together share the run's age mix, so their weights are slightly correlated: ρ = " + mixRho(0.05).toFixed(4) + ". Across 10,000 fish that makes the SD " + Math.round(mixSD(0.05) / mixSD(0)) + " times larger, " + lb(mixSD(0.05)) + " instead of " + lb(mixSD(0)) + ".",
+    small: "Drag the slider to change how uncertain the mix is. From step 4 on, a scenario fixes the mix.",
+    notes: () => `<p>Var(X₁ + X₂) = 2σ² + 2Cov(X₁, X₂), and ρ = Cov(X₁, X₂)/σ². For n fish with the same correlation between every pair, Var(Sₙ) = nσ² + n(n − 1)ρσ². With 10,000 fish there are almost 100 million covariance terms, so a tiny ρ still adds a lot.</p>
+      <p>Here the covariance comes from the shared share q: given q, a fish's expected weight is q × ${f2(W_YOUNG)} + (1 − q) × ${f2(W_OLD)} lb, an average over the two age groups. Two fish in one window share that average, so Cov(X₁, X₂) = Var(of that average) = ${f2(W_OLD - W_YOUNG)}² × Var(q).</p>
+      <p>In 2024 the run was 80% younger against 68% forecast, and fish of every age were also small for their age. From here on a scenario sets the mix and the sizes, and fish are independent given the scenario.</p>`,
+  });
+
+  // 4. Count
+  slides.push({
+    tab: "Count", title: "What if we don't know how many fish?",
+    key: "N: the number of fish delivered before the tender heads back. T: their total weight, in lb. μ = " + f3(mu) + " lb per fish.",
+    problem: "If exactly 9,000 fish come in, the processor expects 9,000 × " + f3(mu) + " = " + lb(9000 * mu) + ", room to spare. But the count isn't known until the crews deliver.",
+    prompt: "The count is random. What does that make the expected load?",
+    button: "Let the count vary", again: "Vary it again",
+    narration: ["Each bar is 100 possible counts, as likely as its height.", "Each count n has its own expected load, " + f3(mu) + "n lb. Same bars, now read in pounds.", "The bars balance at E[T] = " + f3(mu) + " × 10,000 = " + lb(SCEN.plan.E) + ", just past the tender's room."],
+    figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul>',
+    more: '<table class="readout"></table>',
+    state: { bars: 0, lb: 0, fulcrum: 0 },
+    build() {
+      const yMax = Math.max(...COUNT_BINS.map(b => b.p)) * 1.12;
+      const g = this.g = axes(this.svg, { height: 340, pad: { t: 46 }, xMin: N_LO, xMax: N_HI, yMax, yTicks: [0.01, 0.02, 0.03, 0.04].filter(v => v < yMax), yFmt: v => v.toFixed(2), yLabel: "Probability" });
+      const svg = this.svg, bw = g.plotW * N_BIN / (N_HI - N_LO);
+      this.bars = el("g", {}, svg);
+      COUNT_BINS.forEach(b => { const r = el("rect", { x: g.x(b.lo), width: bw * 0.9, fill: GOLD_FILL }, this.bars); r.dataset.p = b.p; });
+      this.tickN = el("g", {}, svg); this.tickLb = el("g", {}, svg);
+      [7000, 8500, 10000, 11500, 13000].forEach(n => el("text", { x: g.x(n), y: g.base + 20, "text-anchor": "middle", class: "tick" }, this.tickN, int(n)));
+      // Round pounds on the same axis: v lb sits at the count v/μ. 50,000 is labeled by the room line.
+      [40000, 60000].forEach(v => el("text", { x: g.x(v / mu), y: g.base + 20, "text-anchor": "middle", class: "tick" }, this.tickLb, int(v)));
+      this.labN = el("text", { x: g.pad.l + g.plotW / 2, y: g.H - 10, "text-anchor": "middle", class: "axis-label" }, svg, "Fish delivered, N");
+      this.labLb = el("text", { x: g.pad.l + g.plotW / 2, y: g.H - 10, "text-anchor": "middle", class: "axis-label" }, svg, "Expected load given the count, E[T | N] (lb)");
+      const x9 = g.x(9000);
+      el("line", { x1: x9, x2: x9, y1: g.top - 8, y2: g.base, stroke: "#1d292b", "stroke-width": 2 }, svg);
+      el("text", { x: x9 - 6, y: g.top - 14, "text-anchor": "end", class: "mark-label" }, svg, "9,000 fish: " + lb(9000 * mu));
+      // The tender's room, read on the pounds axis: 50,000 lb is N = 50,000/μ fish.
+      this.room = el("g", {}, svg);
+      const xr = g.x(ROOM / mu);
+      el("line", { x1: xr, x2: xr, y1: g.top + 10, y2: g.base, stroke: RED, "stroke-width": 2.5, "stroke-dasharray": "7 4" }, this.room);
+      el("text", { x: xr - 6, y: g.top + 22, "text-anchor": "end", class: "mark-label", fill: RED }, this.room, "Room: 50,000 lb");
+      this.ful = el("g", {}, svg);
+      const xf = g.x(N_MEAN);
+      el("path", { d: `M${xf} ${g.base + 1} l-9 14 h18 z`, fill: "#1f5873" }, this.ful);
+      el("line", { x1: xf, x2: xf, y1: g.top - 8, y2: g.base, stroke: "#1f5873", "stroke-width": 2, "stroke-dasharray": "5 4" }, this.ful);
+      el("text", { x: xf + 6, y: g.top - 14, class: "mark-label", fill: "#1f5873" }, this.ful, "Balance: " + lb(SCEN.plan.E));
+    },
+    paint() {
+      if (!this.g) return;
+      const { bars, lb: k, fulcrum } = this.state, g = this.g;
+      [...this.bars.children].forEach(r => { const h = (g.base - g.y(Number(r.dataset.p))) * bars; r.setAttribute("y", g.base - h); r.setAttribute("height", Math.max(0, h)); });
+      this.tickN.setAttribute("opacity", 1 - k); this.labN.setAttribute("opacity", 1 - k);
+      this.tickLb.setAttribute("opacity", k); this.labLb.setAttribute("opacity", k); this.room.setAttribute("opacity", k);
+      this.ful.setAttribute("opacity", fulcrum);
+    },
+    view(after) {
+      Object.assign(this.state, after ? { bars: 1, lb: 1, fulcrum: 1 } : { bars: 0, lb: 0, fulcrum: 0 });
+      legendItems(this.q(".legend"), after ? [["Probability of each 100 counts; the count has mean 10,000 and SD 1,000", GOLD_FILL]] : [["The black line is one known count, 9,000 fish.", null]]);
+      const rows = [["E[T | N = 9,000]", lb(9000 * mu) + ", a number"], ...(after ? [["E[T | N]", f3(mu) + "N, a random variable"], ["E[T] = E[E[T | N]]", lb(SCEN.plan.E)], ["SD of E[T | N]", f3(mu) + " × 1,000 = " + lb(mu * 1000)]] : [])];
+      this.q(".readout").innerHTML = '<caption class="sr-only">Expected load</caption><tbody>' + rows.map(([a, b], i) => `<tr${i === 2 ? ' class="live"' : ""}><th scope="row">${a}</th><td style="white-space:normal">${b}</td></tr>`).join("") + "</tbody>";
+      dataTable(this.table, "Count distribution, per 500 fish", ["Fish", "Probability", "E[T | N] at the middle (lb)"], Array.from({ length: 14 }, (_, i) => {
+        const lo = N_LO + i * 500; let p = 0; for (let k = lo; k < lo + 500; k++) p += countPmf[k];
+        return [int(lo) + " to " + int(lo + 499), p.toFixed(3), int((lo + 250) * mu)];
+      }));
+      this.svg.setAttribute("aria-label", after
+        ? "Bars for counts from 6,500 to 13,500 fish, now read as expected load in pounds: E[T | N] = " + f3(mu) + "N. They balance at " + lb(SCEN.plan.E) + ", just right of a dashed line at the tender's room, 50,000 lb. A line marks 9,000 fish, " + lb(9000 * mu) + "."
+        : "An empty chart over counts from 6,500 to 13,500 fish. A single line marks a known count of 9,000 fish, with expected load " + lb(9000 * mu) + ".");
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(900, t => this.set({ bars: ease(t) }));
+      await wait(500);
+      this.say(this.narration[1]);
+      await animate(900, t => this.set({ lb: t }));
+      await wait(500);
+      this.say(this.narration[2]);
+      await animate(600, t => this.set({ fulcrum: t }));
+      await wait(300);
+    },
+    changed: "E[T | N = 9,000] is a number, " + lb(9000 * mu) + ". E[T | N] = " + f3(mu) + "N is a random variable: its mean is E[T] = " + lb(SCEN.plan.E) + ", just over the tender's 50,000 lb, and its spread feeds step 5.",
+    notes: () => `<p>Given N = n, the expected total is E[T | N = n] = nμ = ${f3(mu)}n. Replacing n by N gives the random variable E[T | N] = ${f3(mu)}N.</p>
+      <p>Law of iterated expectations: E[T] = E[E[T | N]] = μ E[N] = ${f3(mu)} × 10,000 = ${lb(SCEN.plan.E)}. E[T | N] also has a variance, μ²Var(N) = ${int(SCEN.plan.varC)} lb².</p>
+      <p>The count's SD of 1,000 is illustrative. For context, the 2024 Bristol Bay run came in 36% above its preseason forecast, though that counts every fish in the bay, not deliveries to one tender.</p>`,
+  });
+
+  // 5. Forecast
+  const T5_LO = 32000, T5_HI = 68000;
+  let forecastTable = ""; // the readout lives in the notes, to keep the step within the page's height
+  slides.push({
+    tab: "Forecast", title: "Will it fit on one tender?",
+    key: "T: the window's total weight. N: the count. Fish are independent given the scenario, and the count is independent of their weights.",
+    premise: "Each dot is one simulated delivery window: a count, then that many fish. The mix is fixed by the scenario.",
+    problem: "Expected load " + lb(SCEN.plan.E) + ", give or take an unknown amount. The tender has room for 50,000 lb.",
+    prompt: "Two things vary: each fish's weight and the count. Which adds more uncertainty, and how often does a window overflow?",
+    button: "Split the variance", again: "Split it again",
+    narration: ["Blue: within a window the fish vary in weight. That adds E[N]σ² = " + int(SCEN.plan.varW) + " lb², a sliver.", "Gold: the count varies. That adds μ²Var(N) = " + int(SCEN.plan.varC) + " lb².", "Together an SD of " + lb(SCEN.plan.sd) + ". Windows right of the dashed line overflow the tender."],
+    figure: '<div class="slate" aria-live="polite"><span class="slate-k">Forecast for one tender</span><span class="slate-v"></span></div><svg class="chart" role="img"></svg><ul class="legend"></ul>',
+    extra: '<div class="scen" role="group" aria-label="Scenario">' + Object.entries(SCEN).map(([k, s]) => `<button type="button" class="again" data-scen="${k}" aria-pressed="${k === "plan"}">${s.label}</button>`).join("") + "</div>",
+    state: { blue: 0, gold: 0, band: 0, scen: "plan", from: null, t: 1 },
+    build() {
+      forecastWindows();
+      const svg = this.svg, W = Math.max(300, Math.round(svg.getBoundingClientRect().width));
+      const pad = { l: 20, r: 20 }, plotW = W - pad.l - pad.r;
+      const D = { top: 30, h: 140 }, B = { top: 30 + 140 + 84, h: 26 };
+      const H = B.top + B.h + 46;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H); svg.replaceChildren();
+      const g = this.g = { W, H, pad, plotW, D, B };
+      g.x = v => pad.l + plotW * (v - T5_LO) / (T5_HI - T5_LO);
+      g.bx = v => pad.l + plotW * v / 28e6;
+      this.band = el("rect", { y: D.top, height: D.h, fill: "#f3e6c6" }, svg);
+      this.mean = el("line", { y1: D.top, y2: D.top + D.h, stroke: "#1d292b", "stroke-width": 1.5, "stroke-dasharray": "4 4" }, svg);
+      const xr = g.x(ROOM);
+      el("line", { x1: xr, x2: xr, y1: D.top - 8, y2: D.top + D.h, stroke: RED, "stroke-width": 2.5, "stroke-dasharray": "7 4" }, svg);
+      el("text", { x: xr + 6, y: D.top - 12, class: "mark-label", fill: RED }, svg, "Room: 50,000 lb");
+      this.dots = FC.map(() => el("circle", { r: 2.6 }, svg));
+      el("line", { x1: pad.l, x2: W - pad.r, y1: D.top + D.h, y2: D.top + D.h, stroke: "#6a7378" }, svg);
+      [35000, 45000, 55000, 65000].forEach(v => el("text", { x: g.x(v), y: D.top + D.h + 20, "text-anchor": "middle", class: "tick" }, svg, int(v)));
+      el("text", { x: pad.l + plotW / 2, y: D.top + D.h + 40, "text-anchor": "middle", class: "axis-label" }, svg, "One window's total weight, T (lb)");
+      el("text", { x: pad.l, y: B.top - 10, class: "mark-label" }, svg, "Var(T), split into its two parts (lb²)");
+      el("rect", { x: g.bx(0), y: B.top, width: g.bx(28e6) - g.bx(0), height: B.h, fill: "#fff", stroke: "#9aa5a3" }, svg);
+      this.segW = el("rect", { y: B.top, height: B.h, fill: BLUE }, svg);
+      this.segC = el("rect", { y: B.top, height: B.h, fill: GOLD_FILL }, svg);
+      this.labW = el("text", { y: B.top + B.h + 18, class: "mark-label", fill: BLUE }, svg);
+      this.labC = el("text", { y: B.top + B.h + 18, "text-anchor": "end", class: "mark-label", fill: GOLD }, svg);
+    },
+    totals() {
+      const s = this.state, to = FC.map(w => w[s.scen]);
+      return s.from && s.t < 1 ? to.map((v, j) => lerp(s.from[j], v, ease(s.t))) : to;
+    },
+    paint() {
+      if (!this.g) return;
+      const g = this.g, s = this.state, sc = SCEN[s.scen];
+      this.totals().forEach((t, j) => { const c = this.dots[j]; c.setAttribute("cx", g.x(Math.max(T5_LO, Math.min(T5_HI, t))).toFixed(1)); c.setAttribute("cy", (g.D.top + 8 + FC[j].jy * (g.D.h - 16)).toFixed(1));
+        const over = t > ROOM && s.band >= 1; c.setAttribute("fill", over ? RED : "#1f5873"); c.setAttribute("fill-opacity", over ? 0.75 : 0.5); });
+      const x1 = g.x(sc.E - sc.sd), x2 = g.x(sc.E + sc.sd);
+      this.band.setAttribute("x", x1); this.band.setAttribute("width", x2 - x1); this.band.setAttribute("opacity", s.band);
+      this.mean.setAttribute("x1", g.x(sc.E)); this.mean.setAttribute("x2", g.x(sc.E));
+      // The weights part is far too small to see at this scale; it keeps a 2 px sliver so it can be found.
+      const wW = Math.max(2, g.bx(sc.varW) - g.bx(0)) * s.blue, wC = (g.bx(sc.varC) - g.bx(0)) * s.gold;
+      this.segW.setAttribute("x", g.bx(0)); this.segW.setAttribute("width", wW);
+      this.segC.setAttribute("x", g.bx(0) + wW); this.segC.setAttribute("width", Math.max(0, wC));
+      this.labW.setAttribute("x", g.bx(0)); this.labW.textContent = "Weights " + int(sc.varW); this.labW.setAttribute("opacity", s.blue);
+      this.labC.setAttribute("x", g.bx(28e6)); this.labC.textContent = "Count " + int(sc.varC); this.labC.setAttribute("opacity", s.gold);
+      this.q(".slate-v").innerHTML = s.band >= 1
+        ? `<b>${lb(sc.E)}</b>, give or take <b>${lb(sc.sd)}</b>. Over the room in <b>${sc.over} of 400</b> windows.`
+        : `<b>${lb(sc.E)}</b>, give or take <b>?</b>`;
+    },
+    view(after) {
+      Object.assign(this.state, after ? { blue: 1, gold: 1, band: 1 } : { blue: 0, gold: 0, band: 0 }, { from: null, t: 1 });
+      if (!after) this.setScen("plan", false);
+      this.q(".scen").classList.toggle("reserve", !after);
+      this.q(".scen").querySelectorAll("button").forEach(b => { b.tabIndex = after ? 0 : -1; });
+      this.readout(after);
+      legendItems(this.q(".legend"), [["Each dot is one of 400 simulated windows; the black dashed line is the mean, and red dots overflow the room.", null]]);
+    },
+    readout(after) {
+      if (!FC) forecastWindows();
+      const sc = SCEN[this.state.scen];
+      const rows = after ? [["Weights, E[N]σ² (lb²)", int(sc.varW)], ["Count, μ²Var(N) (lb²)", int(sc.varC)], ["SD(T) (lb)", int(sc.sd)], ["Windows over 50,000 lb", sc.over + " of 400"]] : [["E[T] (lb)", int(sc.E)]];
+      forecastTable = `<caption class="sr-only">Forecast, ${sc.label}</caption><thead><tr><th scope="col">${sc.label}</th><th scope="col">Value</th></tr></thead><tbody>` +
+        rows.map(([a, b], i) => `<tr${after && i === 3 ? ' class="live"' : ""}><th scope="row">${a}</th><td>${b}</td></tr>`).join("") + "</tbody>";
+      const tot = FC.map(w => w[this.state.scen]), bins = Array.from({ length: 18 }, (_, i) => T5_LO + 2000 * i);
+      dataTable(this.table, "Simulated windows per 2,000 lb", ["Total (lb)", "Windows"], bins.map(b => [int(b) + " to " + int(b + 2000), tot.filter(t => t >= b && t < b + 2000).length]));
+      this.svg.setAttribute("aria-label", "400 simulated delivery windows spread along a weight axis around a mean of " + lb(sc.E) + " (" + sc.label + "), with a dashed line at the tender's room, 50,000 lb." +
+        (after ? " Shaded band: plus or minus one SD, " + lb(sc.sd) + ". " + sc.over + " of 400 windows overflow. Variance bar: weights " + int(sc.varW) + " lb², a sliver; count " + int(sc.varC) + " lb²." : " The variance bar below is empty."));
+    },
+    setScen(k, animated) {
+      const s = this.state;
+      if (s.scen === k && animated) return;
+      s.from = this.g ? this.totals().slice() : null; s.scen = k; s.t = animated ? 0 : 1;
+      this.q(".scen").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.scen === k)));
+      if (this.after) { this.readout(true); this.q(".notes-body").innerHTML = '<p class="key">' + this.key + "</p>" + this.notes(); }
+      if (animated) animate(700, t => { s.t = t; this.paint(); }); else this.paint();
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(700, t => this.set({ blue: ease(t) }));
+      await wait(700);
+      this.say(this.narration[1]);
+      await animate(1000, t => this.set({ gold: ease(t) }));
+      await wait(700);
+      this.say(this.narration[2]);
+      await animate(600, t => this.set({ band: t }));
+      this.set({ band: 1 });
+      await wait(300);
+    },
+    wire() { this.q(".scen").addEventListener("click", e => { const b = e.target.closest("button"); if (b && this.after) this.setScen(b.dataset.scen, true); }); },
+    get changed() {
+      forecastWindows();
+      return "Var(T) = E[Var(T | N)] + Var(E[T | N]). With the mix fixed, the count is " + (100 * SCEN.plan.share).toFixed(2) + "% of it. In the planning year " + SCEN.plan.over + " of 400 windows overflow one tender; switch to 2024's run to see what smaller fish do.";
+    },
+    get small() { forecastWindows(); return "2024's run: E[T] = " + lb(SCEN.y2024.E) + ", SD " + lb(SCEN.y2024.sd) + ", and " + SCEN.y2024.over + " of 400 windows overflow."; },
+    notes: () => `<table class="readout">${forecastTable}</table>
+      <p>Given N = n and the scenario, the fish are independent, so Var(T | N = n) = nσ² and E[Var(T | N)] = E[N]σ² = 10,000 × ${f2(sigma2)} = ${int(SCEN.plan.varW)} lb².</p>
+      <p>Var(E[T | N]) = Var(μN) = μ²Var(N) = ${f3(mu)}² × 1,000,000 = ${int(SCEN.plan.varC)} lb². Law of total variance: Var(T) = E[Var(T | N)] + Var(E[T | N]), so SD(T) = ${lb(SCEN.plan.sd)}.</p>
+      <p>This split holds for a fixed mix. Step 3 showed that an uncertain mix would add its own spread. The share of windows over 50,000 lb is counted from the simulation; no formula for it is taught yet. With 20,000 simulated windows the shares are 61% for the planning year and 12% for 2024's run.</p>
+      <p>Real figures behind the scenarios: the 2019 to 2023 average was 5.10 lb per sockeye and the 2024 season averaged 4.53 lb (Alaska Department of Fish and Game); 2024's in-season samples put two-ocean fish at 4.19 lb and three-ocean fish at 5.56 lb, with 80% two-ocean against 68% forecast (University of Washington Alaska Salmon Program). The model's own means, ${f2(mu)} and ${f2(M24.m)} lb, land near those references without being forced to them.</p>`,
+  });
+
+  // Recap: one delivery window comes in, under the scenario last chosen in step 5.
+  // The same window for both scenarios: one count, and shared uniforms and normal scores for its fish.
+  const ONE = (() => {
+    const r = rng(SEED * 19 + 11), z = normals(r), n = drawCount(r()); let tp = 0, t4 = 0;
+    for (let i = 0; i < n; i++) { const u = r(), e = SD_L * z(); tp += weight((u < PLAN.q ? PLAN.my : PLAN.mo) + e); t4 += weight((u < Y2024.q ? Y2024.my : Y2024.mo) + e); }
+    return { n, plan: tp, y2024: t4 };
+  })();
+  const FORECAST = slides[slides.length - 1];
+  const scenNow = () => FORECAST.state.scen;
+  slides.push({
+    tab: "Recap", title: "Will the next deliveries fit on one tender?", recap: true,
+    key: "T: the window's total weight. The band is E[T] ± SD(T); the dashed red line is the tender's room.",
+    get problem() { const sc = SCEN[scenNow()]; return "The forecast (" + sc.label.toLowerCase() + "): " + lb(sc.E) + ", give or take " + lb(sc.sd) + ", against 50,000 lb of room."; },
+    prompt: "The crews start delivering. Where will this window's total land?",
+    button: "Bring in the deliveries", again: "Bring them in again",
+    get narration() { return ["Crews deliver " + int(ONE.n) + " fish before the tender heads back."]; },
+    figure: '<svg class="chart" role="img"></svg><ul class="legend"></ul>',
+    more: '<ol class="mission"></ol>',
+    tail: `<details class="takeaways-d"><summary>Takeaways at a glance</summary><table class="takeaways"><caption class="sr-only">Takeaways at a glance</caption><thead><tr><th scope="col">Step</th><th scope="col">Central formula</th><th scope="col">Takeaway</th></tr></thead><tbody>
+      <tr><th scope="row">1 · Weigh</th><td>F<sub>W</sub>(w) = P(L ≤ ℓ(w))</td><td>A function of a random variable is random too; the CDF method gives its distribution.</td></tr>
+      <tr><th scope="row">2 · Pair</th><td>f<sub>S</sub>(s) = ∫ f<sub>X</sub>(x) f<sub>X</sub>(s − x) dx</td><td>Add independent variables by integrating over every feasible pair; their variances add.</td></tr>
+      <tr><th scope="row">3 · Shared mix</th><td>Var(Sₙ) = nσ² + n(n − 1)ρσ²</td><td>Means always add; the variance of a sum also counts every covariance, and a shared cause makes many small ones.</td></tr>
+      <tr><th scope="row">4 · Count</th><td>E[T] = E[E[T | N]]</td><td>A conditional expectation is a random variable, and it can be averaged.</td></tr>
+      <tr><th scope="row">5 · Forecast</th><td>Var(T) = E[Var(T | N)] + Var(E[T | N])</td><td>Total variance splits into spread within a count and spread across counts.</td></tr></tbody></table></details>`,
+    state: { drop: 0 },
+    build() {
+      forecastWindows();
+      const svg = this.svg, W = Math.max(300, Math.round(svg.getBoundingClientRect().width));
+      const pad = { l: 20, r: 20 }, plotW = W - pad.l - pad.r, top = 92, h = 120, H = top + h + 50;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H); svg.replaceChildren();
+      const g = this.g = { W, H, pad, plotW, top, h };
+      g.x = v => pad.l + plotW * (Math.max(T5_LO, Math.min(T5_HI, v)) - T5_LO) / (T5_HI - T5_LO);
+      this.band = el("rect", { y: top, height: h, fill: "#d3ece7" }, svg);
+      this.bandLab1 = el("text", { y: top - 26, "text-anchor": "middle", class: "mark-label", fill: "#00695c" }, svg, "one standard deviation");
+      this.bandLab2 = el("text", { y: top - 10, "text-anchor": "middle", class: "mark-label", fill: "#00695c" }, svg, "either side of the mean");
+      this.mean = el("line", { y1: top, y2: top + h, stroke: "#1d292b", "stroke-width": 1.5, "stroke-dasharray": "4 4" }, svg);
+      this.dots = FC.map(() => el("circle", { r: 2.2, fill: "#8a9694", "fill-opacity": 0.45 }, svg));
+      const xr = g.x(ROOM);
+      el("line", { x1: xr, x2: xr, y1: top - 4, y2: top + h, stroke: RED, "stroke-width": 2.5, "stroke-dasharray": "7 4" }, svg);
+      el("text", { x: xr, y: top + h + 34, "text-anchor": "middle", class: "mark-label", fill: RED }, svg, "Room: 50,000 lb");
+      el("line", { x1: pad.l, x2: W - pad.r, y1: top + h, y2: top + h, stroke: "#6a7378" }, svg);
+      [35000, 65000].forEach(v => el("text", { x: g.x(v), y: top + h + 18, "text-anchor": "middle", class: "tick" }, svg, int(v)));
+      this.catchG = el("g", {}, svg);
+      this.catchFish = fishUse(this.catchG, { fill: "#9a4418", "stroke-width": 1 });
+      this.catchLine = el("line", { stroke: "#9a4418", "stroke-width": 2.5 }, this.catchG);
+      this.catchLab = el("text", { class: "mark-label", fill: "#9a4418" }, this.catchG);
+      this.drawScen();
+    },
+    drawScen() {
+      if (!this.g) return;
+      const g = this.g, k = scenNow(), sc = SCEN[k];
+      this.band.setAttribute("x", g.x(sc.E - sc.sd)); this.band.setAttribute("width", g.x(sc.E + sc.sd) - g.x(sc.E - sc.sd));
+      [this.bandLab1, this.bandLab2].forEach(t => t.setAttribute("x", g.x(sc.E)));
+      this.mean.setAttribute("x1", g.x(sc.E)); this.mean.setAttribute("x2", g.x(sc.E));
+      FC.forEach((w, j) => { this.dots[j].setAttribute("cx", g.x(w[k]).toFixed(1)); this.dots[j].setAttribute("cy", (g.top + 8 + w.jy * (g.h - 16)).toFixed(1)); });
+      this.catchLab.textContent = int(ONE.n) + " fish, " + lb(ONE[k]);
+    },
+    onShow() {
+      // Step 5's scenario may have changed since this panel was last drawn.
+      if (this.shownScen === scenNow()) return;
+      this.shownScen = scenNow();
+      this.q(".problem").textContent = this.problem;
+      if (this.g) { this.drawScen(); this.reserve(); this.show(this.after); }
+    },
+    paint() {
+      if (!this.g) return;
+      const g = this.g, d = this.state.drop, x = g.x(ONE[scenNow()]);
+      const y = lerp(g.top - 60, g.top + g.h - 12, ease(d));
+      this.catchG.setAttribute("opacity", d > 0 ? 1 : 0);
+      placeFish(this.catchFish, x, y, 38);
+      this.catchLine.setAttribute("x1", x); this.catchLine.setAttribute("x2", x);
+      this.catchLine.setAttribute("y1", g.top); this.catchLine.setAttribute("y2", g.top + g.h); this.catchLine.setAttribute("opacity", d >= 1 ? 1 : 0);
+      const right = x < g.W / 2;
+      this.catchLab.setAttribute("x", x + (right ? 24 : -24)); this.catchLab.setAttribute("y", g.top + g.h - 30);
+      this.catchLab.setAttribute("text-anchor", right ? "start" : "end"); this.catchLab.setAttribute("opacity", d >= 1 ? 1 : 0);
+    },
+    view(after) {
+      this.state.drop = after ? 1 : 0;
+      const k = scenNow(), sc = SCEN[k], t = ONE[k], over = t > ROOM;
+      this.q(".mission").innerHTML = `<li>Expected load: E[T] = ${lb(sc.E)}.</li><li>Forecast uncertainty: SD(T) = ${lb(sc.sd)}, almost all of it from the count.</li><li>Chance of overflow: ${sc.over} of 400 simulated windows pass 50,000 lb.</li>`;
+      legendItems(this.q(".legend"), [["Gray dots: step 5's 400 simulated windows (" + sc.label.toLowerCase() + "). The black dashed line is the mean.", null]]);
+      dataTable(this.table, "The forecast and this window", ["Quantity", "Value"], [["Scenario", sc.label], ["Mean, E[T]", lb(sc.E)], ["Band", lb(sc.E - sc.sd) + " to " + lb(sc.E + sc.sd)], ["Simulated windows over 50,000 lb", sc.over + " of 400"], ...(after ? [["This window", int(ONE.n) + " fish, " + lb(t) + (over ? ", over the room" : ", within the room")]] : [])]);
+      this.svg.setAttribute("aria-label", "Forecast band from " + lb(sc.E - sc.sd) + " to " + lb(sc.E + sc.sd) + ", one standard deviation either side of the mean " + lb(sc.E) + ", over 400 simulated windows, with a dashed line at the tender's room, 50,000 lb." +
+        (after ? " This window's " + int(ONE.n) + " fish weigh " + lb(t) + ", " + (over ? "past the room line." : "inside the room.") : ""));
+    },
+    async play() {
+      this.say(this.narration[0]);
+      await animate(1100, t => this.set({ drop: t }));
+      await wait(300);
+    },
+    get changed() {
+      forecastWindows();
+      const k = scenNow(), sc = SCEN[k], t = ONE[k], over = t > ROOM;
+      return "This window's " + int(ONE.n) + " fish weigh " + lb(t) + (over ? ", " + lb(t - ROOM) + " more than the tender can hold. Some crews wait for space or unload at another tender, and waiting keeps them from their nets." : ", " + lb(ROOM - t) + " under the room, so every crew unloads. Had it passed 50,000 lb, some crews would wait for space or unload at another tender, and waiting keeps them from their nets.") +
+        " One window is not a verdict on the forecast: " + sc.over + " of 400 simulated windows overflow.";
+    },
+    small: "Whether that chance justifies a second tender depends on what one costs and how long crews can wait. This page gives neither, so the call stays open.",
+    notes: () => { const k = scenNow(), sc = SCEN[k]; return `<p>This window is one more draw from step 5's two-stage model (${sc.label.toLowerCase()}): a count from the count's distribution, then that many fish. Change the scenario in step 5 and the same window is reweighed with the other fish sizes.</p>
+      <p>The band is E[T] ± SD(T) = ${lb(sc.E)} ± ${lb(sc.sd)}. The SD measures the typical distance of a window from the mean; it is not a guarantee about any one window. The overflow chance, ${sc.over} of 400, is the number a dispatcher would weigh against the cost of a second tender.</p>`; },
+  });
+
+  function dataTable(table, caption, head, rows) {
+    table.replaceChildren(html("caption", { className: "sr-only" }, caption));
+    const tr = html("tr"); head.forEach(h => { const th = html("th", {}, String(h)); th.scope = "col"; tr.append(th); }); table.append(tr);
+    for (const r of rows) {
+      const row = html("tr");
+      r.forEach((v, i) => { const c = html(i === 0 ? "th" : "td", {}, String(v)); if (i === 0) c.scope = "row"; row.append(c); });
+      table.append(row);
+    }
+  }
+
+  // ---------- Frame ----------
+  const tabsEl = document.getElementById("tabs"), panelsEl = document.getElementById("panels"), setupEl = document.getElementById("setup");
+  const all = slides;
+  all.forEach((s, i) => {
+    const tone = s.recap ? "recap" : "t" + (i + 1);
+    const tab = html("button", { type: "button", className: "step", id: "tab-" + i });
+    tab.setAttribute("role", "tab"); tab.setAttribute("aria-controls", "panel-" + i); tab.dataset.tone = tone;
+    tab.innerHTML = "<b>" + (s.recap ? "✓" : i + 1) + "</b>" + s.tab;
+    tabsEl.append(tab);
+    const panel = html("section", { className: "stage fstage", id: "panel-" + i });
+    panel.setAttribute("role", "tabpanel"); panel.setAttribute("aria-labelledby", "title-" + i); panel.dataset.tone = tone;
+    panel.hidden = true;
+    const kicker = `<p class="kicker">${s.recap ? "" : i + 1 + " · "}${s.tab}${i === 0 ? '<button type="button" class="replay">Replay the setup</button>' : ""}</p>`;
+    panel.innerHTML = `<div class="f-head">${kicker}<h2 id="title-${i}" tabindex="-1">${s.title}</h2></div>
+        <div class="f-left"><figure class="f-visual" style="margin:0">${s.figure}</figure></div>
+        <div class="f-right">
+          <div class="f-text">${s.premise ? `<p class="premise">${s.premise}</p>` : ""}<p class="problem">${s.problem}</p><p>${s.prompt}</p></div>
+          <div class="controls f-controls"><button type="button" class="go run"></button>
+            <div class="controls pair" role="group" aria-label="End states" hidden><button type="button" class="again before" aria-pressed="true">Before</button><button type="button" class="again after" aria-pressed="false">After</button></div>${s.extra || ""}</div>
+          <div class="f-more">${s.more || ""}
+            <details class="notes reserve"><summary>Notes</summary><div class="notes-body"></div></details>
+            <details><summary>Read the chart as a table</summary><div class="scroll"><table class="data"></table></div></details>
+          </div>
+        </div>
+        <div class="changed f-changed reserve"><span class="head">What changed</span><p class="result"></p>${s.small ? '<p class="small"></p>' : ""}</div>
+        ${s.tail ? `<div class="f-tail">${s.tail}</div>` : ""}
+        <p class="sr-only" role="status"></p>`;
+    panelsEl.append(panel);
+    s.panel = panel; s.tabEl = tab;
+  });
+
+  const live = slides;
+  for (const s of live) {
+    const p = s.panel;
+    s.q = sel => p.querySelector(sel);
+    s.svg = p.querySelector("svg.chart");
+    s.table = p.querySelector("table.data");
+    s.running = false; s.width = 0; s.after = false;
+    s.set = patch => { Object.assign(s.state, patch); s.paint(); };
+    s.say = text => { s.q(".result").textContent = text; s.q(".changed .head").textContent = "Now"; s.q(".changed").classList.remove("reserve"); const sm = s.q(".small"); if (sm) sm.textContent = ""; };
+    s.render = () => { s.build(); s.paint(); if (!s.running) s.reserve(); };
+    // Hold the result box at its tallest text and the panel at its taller end state, so nothing moves on reveal.
+    s.reserve = () => {
+      const result = s.q(".result"), box = s.q(".changed"), keep = result.textContent, small = s.q(".small");
+      box.style.minHeight = "";
+      let tallest = 0;
+      for (const text of [s.changed, ...(s.narration || [])]) {
+        result.textContent = text; if (small) small.textContent = text === s.changed ? s.small : "";
+        tallest = Math.max(tallest, Math.ceil(box.getBoundingClientRect().height));
+      }
+      result.textContent = keep; if (small) small.textContent = s.after ? s.small : "";
+      box.style.minHeight = tallest + "px";
+      const after = s.after, open = [...p.querySelectorAll("details")].map(d => d.open);
+      p.querySelectorAll("details").forEach(d => { d.open = false; });
+      p.style.minHeight = "";
+      let tall = 0;
+      for (const state of [!after, after]) { s.show(state); tall = Math.max(tall, Math.ceil(p.getBoundingClientRect().height)); }
+      p.querySelectorAll("details").forEach((d, i) => { d.open = open[i]; });
+      p.style.minHeight = tall + "px";
+    };
+    s.show = after => {
+      s.after = after;
+      s.view(after);
+      if (s.width) s.paint();
+      s.q(".result").textContent = after ? s.changed : "";
+      s.q(".changed .head").textContent = "What changed";
+      s.q(".changed").classList.toggle("reserve", !after);
+      const small = s.q(".small"); if (small) small.textContent = after ? s.small : "";
+      const notes = s.q(".notes");
+      notes.classList.toggle("reserve", !after);
+      if (!after) notes.open = false;
+      s.q(".notes-body").innerHTML = after ? '<p class="key">' + (s.key || KEY) + "</p>" + s.notes() : "";
+      s.q(".before").setAttribute("aria-pressed", String(!after));
+      s.q(".after").setAttribute("aria-pressed", String(after));
+      s.q(".run").textContent = after ? s.again : s.button;
+    };
+    s.syncControls = () => {
+      s.q(".run").hidden = reduced.matches && !s.running;
+      s.q(".pair").hidden = !reduced.matches || s.running;
+    };
+    s.q(".run").addEventListener("click", async () => {
+      if (s.running) return;
+      s.running = true;
+      const run = s.q(".run");
+      run.setAttribute("aria-disabled", "true");
+      s.q("[role=status]").textContent = "";
+      s.show(false);
+      await s.play();
+      s.show(true);
+      run.removeAttribute("aria-disabled");
+      s.running = false;
+      s.syncControls();
+      s.q("[role=status]").textContent = s.changed;
+    });
+    s.q(".before").addEventListener("click", () => { s.q("[role=status]").textContent = ""; s.show(false); });
+    s.q(".after").addEventListener("click", () => { s.show(true); s.q("[role=status]").textContent = s.changed; });
+    if (s.wire) s.wire();
+    new ResizeObserver(() => {
+      const w = Math.round(s.svg.getBoundingClientRect().width);
+      if (w > 0 && w !== s.width) { s.width = w; s.render(); }
+    }).observe(s.svg);
+  }
+
+  // ---------- Setup beats: a line arrives, a pause, its animation, a settle, then the next line ----------
+  const lines = [...setupEl.querySelectorAll(".ln")], skip = setupEl.querySelector(".intro-skip");
+  const READ = 700, SETTLE = 900;
+  let beatRun = 0;
+  function introBtn(done) {
+    skip.textContent = done ? "Weigh one sockeye" : "Show all";
+    skip.className = (done ? "go" : "again") + " intro-skip";
+    setupEl.classList.toggle("told", done);
+  }
+  function showAll() { beatRun++; lines.forEach(l => l.classList.add("on")); scene.finish(); introBtn(true); }
+  function runBeats() {
+    const my = ++beatRun;
+    lines.forEach(l => l.classList.remove("on"));
+    introBtn(false);
+    scene.reset();
+    if (instant()) { showAll(); return; }
+    const later = (ms, fn) => setTimeout(() => { if (my === beatRun) fn(); }, ms);
+    let i = 0;
+    (function next() {
+      if (i >= lines.length) { later(SETTLE / 1.5, () => introBtn(true)); return; }
+      lines[i].classList.add("on");
+      const end = BEAT_END[i++];
+      if (end == null) { next(); return; }
+      later(READ, () => scene.runTo(end, () => later(SETTLE, next)));
+    })();
+  }
+  skip.addEventListener("click", () => {
+    if (!setupEl.classList.contains("told")) { showAll(); skip.focus(); return; }
+    select(0, "heading");
+  });
+
+  let current = -1;
+  function select(i, focus) {
+    if (current === -1 && i !== -1) { beatRun++; scene.finish(); }
+    current = i;
+    setupEl.hidden = i !== -1;
+    all.forEach((s, k) => {
+      s.tabEl.setAttribute("aria-selected", String(k === i));
+      s.tabEl.tabIndex = k === i || (i === -1 && k === 0) ? 0 : -1;
+      s.panel.hidden = k !== i;
+    });
+    if (i === -1) { runBeats(); if (focus) skip.focus(); }
+    else {
+      const s = all[i];
+      if (s.render) { const w = Math.round(s.svg.getBoundingClientRect().width); if (w > 0 && w !== s.width) { s.width = w; s.render(); } }
+      if (s.onShow) s.onShow();
+      if (focus === "tab") s.tabEl.focus();
+      if (focus === "heading") s.panel.querySelector("h2").focus();
+    }
+    document.getElementById("pcount").textContent = i === -1 ? "Setup" : (i + 1) + " of " + all.length;
+    document.getElementById("prev").disabled = i === -1;
+    document.getElementById("next").disabled = i === all.length - 1;
+  }
+  document.getElementById("prev").addEventListener("click", () => select(current - 1, current - 1 === -1 ? "setup" : "heading"));
+  document.getElementById("next").addEventListener("click", () => select(current + 1, "heading"));
+  slides[0].panel.querySelector(".replay").addEventListener("click", () => select(-1, "setup"));
+  tabsEl.addEventListener("click", e => { const t = e.target.closest(".step"); if (t) select(all.findIndex(s => s.tabEl === t)); });
+  tabsEl.addEventListener("keydown", e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    const at = Math.max(0, current);
+    if (d) { e.preventDefault(); select((at + d + all.length) % all.length, "tab"); }
+    else if (e.key === "Home") { e.preventDefault(); select(0, "tab"); }
+    else if (e.key === "End") { e.preventDefault(); select(all.length - 1, "tab"); }
+  });
+
+  reduced.addEventListener("change", () => live.forEach(s => s.syncControls()));
+  for (const s of live) { s.show(false); s.syncControls(); }
+  const start = params.get("step");
+  select(start === null ? -1 : Number(start));
+
+  window.__catch = { select, slides, SCEN, forecastWindows, values: { mu, sigma2, mixSD, Y2024, W_YOUNG, W_OLD, Q_EDGES_L, Q_EDGES_W, SPANS, RATIO_L, RATIO_W, checks: checks.map(([n, ok]) => [n, ok]) } };
+})();
+</script>
+</body>
+</html>
