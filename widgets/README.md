@@ -41,6 +41,7 @@ the lesson.
 | Widget | Where | What it shows |
 | --- | --- | --- |
 | [Tipping Point](https://codey-m.github.io/prob_stats/widgets/widget-clt.html) | Unit 1, Lec. 2: The central limit theorem | The Central Limit Theorem |
+| [How big is a typical scoop?](https://codey-m.github.io/prob_stats/widgets/unit-summary-how-big-is-a-typical-scoop.html) | Unit 1, Lec. 3: Properties of estimators | Unit 1 synthesis: how big is a typical scoop? |
 | [Firefly Field Guide](https://codey-m.github.io/prob_stats/widgets/widget-firefly-field-guide.html) | Unit 2 overview | Firefly Field Guide, photograph a firefly swarm from two places |
 | [6.3710x — Glossary](https://codey-m.github.io/prob_stats/widgets/glossary-module4.html) | Glossary tab | Module 4 Glossary |
 
