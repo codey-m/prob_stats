@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beam lab: balance and spread</title>
+<style>
+  :root { --ink: #1d2433; --accent: #152f52; --tile: #2f5d8a; --held: #b4441b; --ok: #1f6f5c; --bad: #a33a2a; --muted: #5b6475; --line: #c9cfdb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fff; }
+  main { max-width: 900px; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.35rem; margin: 0 0 .3rem; }
+  h2 { font-size: 1.1rem; margin: .2rem 0 .3rem; }
+  svg { width: 100%; height: auto; display: block; background: #f6f7fa; border-radius: 8px; touch-action: none; user-select: none; }
+  .tile { fill: var(--tile); stroke: #fff; stroke-width: 1.5; }
+  .tile.held { fill: var(--held); }
+  .slot.focus { fill: rgba(227,162,26,.18); stroke: #e3a21a; stroke-width: 3; }
+  .slot { fill: transparent; }
+  .controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .6rem 0; }
+  button, select, input[type=number] { font: inherit; padding: .3rem .7rem; border: 1px solid var(--accent); border-radius: 4px; background: #fff; color: var(--accent); }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; }
+  button:disabled, select:disabled { opacity: .45; cursor: default; }
+  input[type=number] { width: 6em; }
+  input[type=range]:disabled { opacity: .4; }
+  :focus-visible { outline: 3px solid #e3a21a; outline-offset: 2px; }
+  .stages { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0 .8rem; }
+  .stages button[aria-current="step"] { background: var(--accent); color: #fff; }
+  .stages button .done { margin-left: .3rem; }
+  .panel { border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; margin: .8rem 0; }
+  .read { font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; margin: .3rem 0; }
+  th, td { padding: .2rem .5rem; border-bottom: 1px solid #e3e6ec; text-align: center; }
+  caption { text-align: left; font-weight: 600; }
+  .status { border: 2px solid var(--line); border-radius: 6px; padding: .4rem .65rem; margin-top: .5rem; }
+  .status.ok { border-color: var(--ok); } .status.bad { border-color: var(--bad); border-style: dashed; }
+  .note { color: var(--muted); font-size: .92rem; }
+  [hidden] { display: none !important; }
+  pre { white-space: pre-wrap; background: #f6f7fa; padding: .5rem; border-radius: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Beam lab: balance and spread</h1>
+  <p>Tiles on a beam marked 0 to 10 stand for probability: a position's share of the tiles is its probability. Work through the stages in any order and come back to any of them. Your work is kept on this device.</p>
+
+  <nav class="stages" aria-label="Stages" id="stageNav"></nav>
+
+  <section class="panel" aria-labelledby="stageTitle">
+    <h2 id="stageTitle"></h2>
+    <div id="stageText"></div>
+  </section>
+
+  <div id="stageTools"></div>
+
+  <svg id="stage" viewBox="0 0 760 360" role="img" aria-labelledby="svgTitle svgDesc">
+    <title id="svgTitle">The beam, its tiles and the pivot</title>
+    <desc id="svgDesc"></desc>
+    <line x1="20" y1="300" x2="740" y2="300" stroke="#9aa3b2" stroke-width="2"/>
+    <polygon id="pivot" fill="var(--accent)"/>
+    <g id="beamGroup">
+      <rect id="beam" height="10" rx="3" fill="#7f93b3"/>
+      <g id="slots"></g><g id="tiles"></g><g id="labels"></g>
+    </g>
+    <rect id="heldTile" class="tile held" width="26" height="26" rx="4" visibility="hidden"/>
+  </svg>
+
+  <div class="controls" id="pivotRow">
+    <label for="pivotCtl">Pivot position</label>
+    <input id="pivotCtl" type="range" min="0" max="10" step="0.05" value="6">
+    <span id="pivotRead" class="read"></span>
+  </div>
+  <div class="controls">
+    <button id="push">Push the right end down</button>
+    <span class="read" id="swingState" role="status"></span>
+  </div>
+  <div class="controls" id="editRow" hidden>
+    <label for="posSel">Position</label>
+    <select id="posSel"></select>
+    <button id="addTile">Add a tile here</button>
+    <button id="removeTile">Remove a tile here</button>
+    <span class="read" id="nRead"></span>
+  </div>
+  <p class="note" id="kbdNote">Keyboard: Tab to the beam. Left and Right choose a position; Enter picks up the top tile or sets the held tile down.</p>
+
+  <div class="panel">
+    <p class="read" id="beamState" style="margin:.2rem 0"></p>
+    <table><caption>Tiles at each position</caption><thead id="countHead"></thead><tbody id="countBody"></tbody></table>
+  </div>
+
+  <div id="stageBelow"></div>
+
+  <details class="panel">
+    <summary>Your session (time and moves, for the probe log)</summary>
+    <pre id="sessionOut"></pre>
+    <button id="copySession">Copy</button>
+  </details>
+</main>
+<script>
+// Pseudo-haptics kit for exploration problems (prototype, 2026-12-13).
+// One vocabulary for every widget: commit, tick, cost, wall, fail, success.
+// Every event has three twins: motion on screen (pseudo-haptic), an optional
+// vibration (Android Chrome after a tap; off by default), and a spoken status.
+(function (root) {
+  const reduce = () => root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PATTERNS = { commit: [28], tick: [6], cost: [4], wall: [18], fail: [40, 60, 40], success: [16, 40, 16, 40, 50] };
+  const state = { vibrate: false, tapped: false, live: null, lastTick: 0 };
+
+  root.addEventListener("pointerdown", () => { state.tapped = true; }, { capture: true });
+  root.addEventListener("keydown", () => { state.tapped = true; }, { capture: true });
+
+  const canVibrate = () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+
+  function pulse(kind) {
+    if (kind === "tick" || kind === "cost") {           // rate-limit fine textures
+      const now = performance.now();
+      if (now - state.lastTick < 35) return;
+      state.lastTick = now;
+    }
+    if (state.vibrate && state.tapped && canVibrate()) {
+      try { navigator.vibrate(PATTERNS[kind] || [10]); } catch (e) { /* blocked: the visual twin still runs */ }
+    }
+  }
+
+  function announce(text) {
+    if (!state.live) {
+      state.live = document.createElement("p");
+      state.live.setAttribute("role", "status");
+      state.live.setAttribute("aria-live", "polite");
+      state.live.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
+      document.body.appendChild(state.live);
+    }
+    state.live.textContent = "";
+    setTimeout(() => { state.live.textContent = text; }, 30);
+  }
+
+  // Motion twins. Each uses the Web Animations API and is skipped under reduced motion.
+  function animate(el, frames, ms) {
+    if (!el || reduce() || !el.animate) return;
+    el.animate(frames, { duration: ms, easing: "cubic-bezier(.2,.7,.3,1)" });
+  }
+  const motion = {
+    commit: (el) => animate(el, [{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(.98)" }, { transform: "scale(1)" }], 260),
+    wall: (el, dir = 1) => animate(el, [{ transform: "translateX(0)" }, { transform: `translateX(${-6 * dir}px)` }, { transform: `translateX(${2 * dir}px)` }, { transform: "translateX(0)" }], 220),
+    fail: (el) => animate(el, [0, -7, 6, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 360),
+    success: (el) => animate(el, [{ boxShadow: "0 0 0 0 rgba(31,111,92,.6)" }, { boxShadow: "0 0 0 10px rgba(31,111,92,0)" }], 600),
+  };
+
+  // Detent: pull a continuous value toward the nearest step inside a capture zone.
+  // Returns {value, step, crossed} so callers can tick when a new step is reached.
+  function detent(raw, step, capture = 0.22, prevStep = null) {
+    const k = Math.round(raw / step);
+    const off = raw / step - k;
+    const value = Math.abs(off) < capture ? k * step : raw - Math.sign(off) * capture * step;
+    return { value, step: k, crossed: prevStep !== null && k !== prevStep };
+  }
+
+  // Heavy drag: the object follows the pointer with gain = 1 / weight, so a heavier
+  // object moves less for the same hand motion (control/display ratio).
+  function heavy(delta, weight) { return delta / Math.max(1, weight); }
+
+  function vibrationStatus() {
+    if (!canVibrate()) return "This browser has no vibration support; the motion and spoken twins carry every event.";
+    return state.vibrate ? "Vibration is on. It works only after a tap, and only where the browser allows it." : "Vibration is off.";
+  }
+
+  root.Haptics = {
+    PATTERNS, pulse, announce, motion, detent, heavy, canVibrate, vibrationStatus, reduce,
+    setVibrate(on) { state.vibrate = !!on; },
+    // One call per vocabulary event: motion + vibration (+ optional words).
+    event(kind, el, words, dir) {
+      if (motion[kind]) motion[kind](el, dir);
+      pulse(kind);
+      if (words) announce(words);
+    },
+  };
+})(window);
+
+</script>
+<script>
+(() => {
+  "use strict";
+  const H = window.Haptics, $ = (id) => document.getElementById(id);
+  const N_POS = 11, PX0 = 80, PXU = 60, BEAM_Y = 250, TILE_W = 26, STACK_MAX = 220;
+  const px = (x) => PX0 + PXU * x;
+  const fmt = (v, d = 2) => (Math.abs(v) < 1e-12 ? 0 : v).toFixed(d);
+
+  // ---- beams used by the stages (all balance at 5 except stage 1's) ----
+  const BEAMS = {
+    start:  [0, 2, 5, 6, 4, 0, 0, 3, 0, 0, 0],          // mean 3.35
+    A:      [0, 0, 0, 0, 5, 10, 5, 0, 0, 0, 0],         // var 0.5
+    B:      [0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0],        // var 4
+    C:      [0, 1, 0, 0, 0, 18, 0, 0, 0, 1, 0],         // var 1.6, but the smallest average absolute distance
+    D:      [0, 0, 0, 0, 9, 2, 9, 0, 0, 0, 0],          // var 0.9; same farthest tile as A
+    bern:   [7, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],          // Bernoulli(0.3) on 0 and 1, ten tiles
+    world:  [0, 0, 0, 4, 8, 4, 4, 0, 0, 0, 0],          // mean 4.4, variance 1.04; room to shift, reflect and stretch
+    off:    [0, 2, 5, 6, 4, 0, 0, 3, 0, 0, 0],          // mean 3.35, median 3
+  };
+
+  // ---- stage definitions ----
+  const STAGES = [
+    { id: "balance", title: "1. Find the balance", tiles: false, pivot: true },
+    { id: "missing", title: "2. Something is missing", tiles: false, pivot: false },
+    { id: "measure", title: "3. Invent a measure", tiles: false, pivot: false },
+    { id: "world", title: "4. Change the world", tiles: false, pivot: false },
+    { id: "design", title: "5. Design uncertainty", tiles: true, pivot: false, edit: true },
+    { id: "offcentre", title: "6. Off-centre pivot (optional)", tiles: false, pivot: true, noPush: true },
+  ];
+  const fresh = () => ({
+    balance: { counts: BEAMS.start.slice(), pivotQ: 120, prediction: null, solved: false },
+    missing: { which: "A", prediction: null, swings: {}, revealed: false },
+    measure: { which: "A", start: "signed", transform: "none", combine: "average", tried: {}, swings: {} },
+    design: { counts: BEAMS.bern.slice(), records: [], prediction: null },
+    world: { counts: BEAMS.world.slice(), history: [], tried: {} },
+    offcentre: { pivotQ: 160, prediction: null, visited: {}, showAbs: false, revealed: false },
+    current: "balance",
+    time: {}, moves: {},
+  });
+  const KEY = "beamlab-v1";
+  let S;
+  try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { S = fresh(); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage blocked: keep going */ } };
+
+  // live beam (what is drawn), synced from the current stage's state
+  let counts = BEAMS.start.slice(), pivotQ = 120, held = null, heldK = null, heldX = 0, focus = 0;
+  let theta = 0, omega = 0, lastT = null;
+  const stage = () => STAGES.find((s) => s.id === S.current);
+
+  // ---- physics in probabilities: torque and inertia do not depend on how many tiles there are ----
+  const total = (cs = counts) => cs.reduce((a, b) => a + b, 0);
+  const sumX = (cs = counts) => cs.reduce((a, c, i) => a + c * i, 0);
+  const mean = (cs = counts) => sumX(cs) / total(cs);
+  const pivot = () => pivotQ / 20;
+  const torque = () => (total() ? (sumX() - total() * pivot()) / total() * 20 : 0);  // in 20-tile units
+  const balanced = () => Math.abs(sumX() * 20 - total() * pivotQ) < 1e-9;
+  const variance = (cs = counts) => { const m = mean(cs), n = total(cs); return cs.reduce((a, c, i) => a + c * (i - m) ** 2, 0) / n; };
+  const inertiaAt = (f, cs = counts) => 2 + 20 * cs.reduce((a, c, i) => a + c * (i - f) ** 2, 0) / total(cs);
+  const stopFor = (dir) => { const arm = dir > 0 ? px(10.4) - px(pivot()) : px(pivot()) - px(-0.4); return Math.atan2(45, Math.max(arm, 1)) * 180 / Math.PI; };
+  const clampAngle = (a) => Math.max(-stopFor(-1), Math.min(stopFor(1), a));
+  const restAngle = () => clampAngle(1.5 * torque());
+  const massFactor = () => Math.max(0.04, inertiaAt(pivot()) / 50);
+  const wn = () => Math.sqrt(55 / massFactor());
+  const ZETA = 0.15, PUSH = 24;
+  function simulatePeak() {
+    let th = restAngle(), om = PUSH / massFactor(), peak = 0, hitStop = false;
+    const r = restAngle(), w = wn(), dt = 1 / 600;
+    for (let i = 0; i < 6000; i++) {
+      const a = w * w * (r - th) - 2 * ZETA * w * om;
+      om += a * dt; th += om * dt;
+      if (th !== clampAngle(th)) { th = clampAngle(th); hitStop = true; break; }
+      peak = Math.max(peak, Math.abs(th - r));
+      if (i > 5 && om <= 0) break;
+    }
+    return { peak: hitStop ? Math.abs(th - r) : peak, hitStop };
+  }
+
+  // ---- drawing ----
+  const svg = $("stage");
+  const tileH = () => Math.min(26, STACK_MAX / Math.max(1, ...counts, held !== null ? counts[held] + 1 : 0));
+  function toSvg(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+  function drawStatic() {
+    const beam = $("beam");
+    beam.setAttribute("x", px(-0.4)); beam.setAttribute("width", px(10.4) - px(-0.4)); beam.setAttribute("y", BEAM_Y - 5);
+    $("labels").innerHTML = Array.from({ length: N_POS }, (_, i) => `<text x="${px(i)}" y="${BEAM_Y + 24}" text-anchor="middle" font-size="14" fill="#5b6475">${i}</text>`).join("");
+    $("countHead").innerHTML = "<tr><th scope='row'>Position</th>" + Array.from({ length: N_POS }, (_, i) => `<th scope='col'>${i}</th>`).join("") + "</tr>";
+    $("posSel").innerHTML = Array.from({ length: N_POS }, (_, i) => `<option value="${i}">${i}</option>`).join("");
+  }
+  function draw() {
+    $("beamGroup").setAttribute("transform", `rotate(${theta.toFixed(3)} ${px(pivot())} ${BEAM_Y})`);
+    const cx = px(pivot()), h = tileH();
+    $("pivot").setAttribute("points", `${cx},${BEAM_Y + 6} ${cx - 16},300 ${cx + 16},300`);
+    let t = "", s = "";
+    for (let i = 0; i < N_POS; i++) {
+      for (let j = 0; j < counts[i]; j++) t += `<rect class="tile" x="${px(i) - TILE_W / 2}" y="${BEAM_Y - 6 - (j + 1) * h}" width="${TILE_W}" height="${Math.max(2, h - 1)}" rx="${Math.min(4, h / 3)}"/>`;
+      s += `<rect class="slot${focus === i && document.activeElement === svg ? " focus" : ""}" x="${px(i) - 24}" y="${BEAM_Y - 6 - STACK_MAX}" width="48" height="${STACK_MAX}"/>`;
+    }
+    $("tiles").innerHTML = t; $("slots").innerHTML = s;
+    const ht = $("heldTile");
+    if (held !== null) { ht.setAttribute("visibility", "visible"); ht.setAttribute("x", heldX - TILE_W / 2); ht.setAttribute("y", 20); }
+    else ht.setAttribute("visibility", "hidden");
+  }
+  function describeBeam() {
+    if (!total()) return "There are no tiles on the beam.";
+    const tq = torque(), r = restAngle();
+    const tilt = Math.abs(tq) < 1e-12 ? "rests level" : `tips ${tq > 0 ? "right" : "left"}${Math.abs(r) >= stopFor(Math.sign(r)) - 1e-9 ? " onto the ground" : ` by ${Math.abs(r).toFixed(1)} degrees`}`;
+    return `With the pivot at ${pivot().toFixed(2)}, the beam ${tilt}.` + (held !== null ? " You are holding one tile." : "");
+  }
+  function updateText() {
+    const n = total();
+    $("beamState").textContent = describeBeam();
+    $("countBody").innerHTML = "<tr><th scope='row'>Tiles</th>" + counts.map((c) => `<td>${c}</td>`).join("") + "</tr>"
+      + "<tr><th scope='row'>Probability</th>" + counts.map((c) => `<td>${n ? fmt(c / n) : "-"}</td>`).join("") + "</tr>";
+    $("pivotRead").textContent = pivot().toFixed(2);
+    $("pivotCtl").value = String(pivot());
+    $("nRead").textContent = `${n} tiles on the beam.`;
+    $("svgDesc").textContent = describeBeam() + " Tiles by position: " + counts.map((c, i) => `${i}: ${c}`).join(", ") + ".";
+    stageUpdate();
+  }
+
+  function frame(now) {
+    if (lastT === null) lastT = now;
+    const dt = Math.min(1 / 30, Math.max(0, (now - lastT) / 1000)); lastT = now;
+    const r = restAngle();
+    if (H.reduce()) { theta = r; omega = 0; }
+    else {
+      const w = wn();
+      for (let k = 0; k < 10; k++) {
+        const h = dt / 10, a = w * w * (r - theta) - 2 * ZETA * w * omega;
+        omega += a * h; theta += omega * h;
+        if (theta !== clampAngle(theta)) { theta = clampAngle(theta); if (Math.abs(omega) > 15) H.event("wall", null); omega = -0.35 * omega; }
+      }
+    }
+    draw(); requestAnimationFrame(frame);
+  }
+
+  // ---- moves, gated per stage (one gate for pointer, keyboard and buttons) ----
+  const canMove = (kind) => {
+    const st = stage();
+    if (!st || st.coming || !st[kind]) return false;
+    if (kind === "pivot" && S.current === "balance" && S.balance.prediction === null) return false;  // predict before sliding
+    if (kind === "pivot" && S.current === "offcentre" && S.offcentre.prediction === null) return false;
+    return true;
+  };
+  const countMove = () => { S.moves[S.current] = (S.moves[S.current] || 0) + 1; };
+  function refuse(kind) { H.event("fail", svg, kind === "pivot" ? "In this stage the pivot stays where it is." : "In this stage the tiles stay where they are."); }
+  function pickUp(i) {
+    if (!canMove("tiles")) { refuse("tiles"); return false; }
+    if (held !== null || counts[i] === 0) return false;
+    counts[i]--; held = i; heldK = i; heldX = px(i);
+    H.event("commit", null, `Picked up a tile from ${i}.`); updateText(); return true;
+  }
+  function setDown(i) {
+    if (held === null) return;
+    counts[i]++; held = null; heldK = null; countMove();
+    H.event("commit", null, `Set the tile down at ${i}. ${describeBeam()}`); syncBack(); updateText();
+  }
+  function carryTo(xSvg) {
+    const raw = (xSvg - PX0) / PXU, clamped = Math.max(0, Math.min(10, raw));
+    if (clamped !== raw && (heldK === 0 || heldK === 10)) H.event("wall", svg, null, raw > 10 ? 1 : -1);
+    const d = H.detent(clamped, 1, 0.3, heldK), k = Math.round(Math.max(0, Math.min(10, d.value)));
+    if (k !== heldK && Math.abs(d.value - k) < 1e-9) { heldK = k; H.pulse("tick"); }
+    heldX = px(Math.max(0, Math.min(10, d.value)));
+  }
+  function setPivotQ(q) {
+    if (!canMove("pivot")) { refuse("pivot"); $("pivotCtl").value = String(pivot()); return; }
+    q = Math.max(0, Math.min(200, Math.round(q)));
+    if (q !== pivotQ) { pivotQ = q; H.pulse("cost"); countMove(); syncBack(); updateText(); }
+  }
+  function addRemove(i, delta) {
+    if (!canMove("edit")) return;
+    const n = total();
+    if (delta > 0 && n >= 40) { H.event("wall", svg, "The beam holds at most 40 tiles."); return; }
+    if (delta < 0 && (counts[i] === 0 || n <= 1)) { H.event("fail", svg, counts[i] === 0 ? `No tile at ${i}.` : "Keep at least one tile on the beam."); return; }
+    counts[i] += delta; countMove(); H.event("commit", null, `${delta > 0 ? "Added a tile at" : "Removed a tile from"} ${i}. ${total()} tiles.`);
+    syncBack(); updateText();
+  }
+
+  let pointerMode = null, pivotStart = null;
+  svg.addEventListener("pointerdown", (e) => {
+    const p = toSvg(e);
+    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
+    if (Math.abs(p.x - px(pivot())) < 22 && p.y > BEAM_Y + 4) {
+      if (!canMove("pivot")) { refuse("pivot"); return; }
+      pointerMode = "pivot"; pivotStart = { x: p.x, q: pivotQ }; return;
+    }
+    const a = -theta * Math.PI / 180, cx = px(pivot()), dx = p.x - cx, dy = p.y - BEAM_Y;
+    const b = { x: cx + dx * Math.cos(a) - dy * Math.sin(a), y: BEAM_Y + dx * Math.sin(a) + dy * Math.cos(a) };
+    const i = Math.round((b.x - PX0) / PXU);
+    if (i >= 0 && i < N_POS && Math.abs(b.x - px(i)) < 24 && b.y < BEAM_Y && b.y > BEAM_Y - 6 - (counts[i] + 0.5) * tileH() && counts[i] > 0) {
+      if (pickUp(i)) { pointerMode = "tile"; carryTo(p.x); }
+    }
+  });
+  svg.addEventListener("pointermove", (e) => {
+    const p = toSvg(e);
+    if (pointerMode === "tile") carryTo(p.x);
+    else if (pointerMode === "pivot") setPivotQ(pivotStart.q + (p.x - pivotStart.x) / PXU * 20);
+  });
+  const endPointer = () => { if (pointerMode === "tile") setDown(heldK); if (pointerMode === "pivot") H.announce(describeBeam()); pointerMode = null; };
+  svg.addEventListener("pointerup", endPointer); svg.addEventListener("pointercancel", endPointer);
+  svg.tabIndex = 0;
+  svg.addEventListener("focus", () => H.announce(`Position ${focus}, ${counts[focus]} tiles.`));
+  svg.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const nf = focus + (e.key === "ArrowRight" ? 1 : -1);
+      if (nf < 0 || nf > 10) { H.event("wall", svg, "End of the beam.", nf > 10 ? 1 : -1); return; }
+      focus = nf; if (held !== null) { heldK = focus; heldX = px(focus); }
+      H.pulse("tick"); H.announce(`Position ${focus}, ${counts[focus]} tiles${held !== null ? ", holding one" : ""}.`);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (held !== null) setDown(focus);
+      else if (!canMove("tiles")) refuse("tiles");
+      else if (!pickUp(focus)) H.event("fail", svg, `No tile to pick up at ${focus}.`);
+    }
+  });
+  $("pivotCtl").addEventListener("input", (e) => setPivotQ(parseFloat(e.target.value) * 20));
+  $("pivotCtl").addEventListener("change", () => H.announce(describeBeam()));
+  $("addTile").addEventListener("click", () => addRemove(+$("posSel").value, 1));
+  $("removeTile").addEventListener("click", () => addRemove(+$("posSel").value, -1));
+  $("push").addEventListener("click", () => {
+    const r = simulatePeak();
+    const words = r.hitStop ? "The push swung the beam until an end hit the ground." : `The push swung the beam ${r.peak.toFixed(1)} degrees.`;
+    $("swingState").textContent = words; H.announce(words);
+    if (!H.reduce()) omega += PUSH / massFactor();
+    H.pulse("commit");
+    onPush(r);
+  });
+
+  // ---- stage state <-> live beam ----
+  function syncBack() {
+    if (S.current === "balance") { S.balance.counts = counts.slice(); S.balance.pivotQ = pivotQ; }
+    if (S.current === "design") { S.design.counts = counts.slice(); pivotQ = mean() * 20; }  // the pivot follows the balance point exactly
+    if (S.current === "world") { S.world.counts = counts.slice(); pivotQ = mean() * 20; }
+    if (S.current === "offcentre") { S.offcentre.pivotQ = pivotQ; S.offcentre.visited[Math.round(pivotQ)] = true; }
+    save();
+  }
+  function loadBeam(cs, q) { counts = cs.slice(); pivotQ = q; held = null; theta = restAngle(); omega = 0; $("swingState").textContent = ""; }
+
+  // ---- stage content ----
+  const tools = $("stageTools"), below = $("stageBelow"), text = $("stageText");
+  function predictBox(id, question, inputHtml) {
+    return `<div class="panel"><p><b>Predict first.</b> ${question}</p><div class="controls">${inputHtml}<button id="${id}">Lock in my prediction</button></div><p class="read" id="${id}Out"></p></div>`;
+  }
+  const RENDER = {
+    balance() {
+      const st = S.balance;
+      loadBeam(st.counts, st.pivotQ);
+      text.innerHTML = "<p>Twenty tiles sit on the beam. Slide the pivot until the beam rests level.</p>";
+      tools.innerHTML = predictBox("predBal", "Where do you think the beam will balance? Enter a position from 0 to 10.",
+        `<label for="predBalIn">Position</label><input id="predBalIn" type="number" min="0" max="10" step="0.05">`)
+        + `<div id="balReveal" class="status" role="status" hidden></div>`;
+      $("predBal").addEventListener("click", () => {
+        const v = parseFloat($("predBalIn").value);
+        if (!(v >= 0 && v <= 10)) { $("predBalOut").textContent = "Enter a number from 0 to 10."; return; }
+        st.prediction = v; save(); renderGate();
+      });
+      renderGate();
+      function renderGate() {
+        const p = st.prediction;
+        $("pivotCtl").disabled = p === null;
+        $("predBalOut").textContent = p === null ? "Lock in a prediction to unlock the pivot." : `Your prediction: ${p}. Now slide the pivot.`;
+        if (p !== null) { $("predBalIn").value = p; $("predBal").disabled = true; $("predBalIn").disabled = true; }
+      }
+    },
+    missing() {
+      const st = S.missing;
+      loadBeam(BEAMS[st.which], 100);
+      text.innerHTML = "<p>Two beams, A and B, both balance at 5. Switch between them and push each one.</p>";
+      tools.innerHTML = `<div class="controls" role="group" aria-label="Choose a beam"><button data-beam="A">Beam A</button><button data-beam="B">Beam B</button></div>`
+        + predictBox("predMiss", "After the same push, which beam will swing farther?",
+          `<select id="predMissIn"><option value="">Choose</option><option value="A">Beam A</option><option value="B">Beam B</option><option value="same">The same</option></select>`)
+        + `<table><caption>Your pushes</caption><thead><tr><th scope="col">Beam</th><th scope="col">Balance point</th><th scope="col">Swing</th></tr></thead><tbody id="missRows"></tbody></table>`
+        + `<div id="missReveal" class="status" role="status" hidden></div>`;
+      tools.querySelectorAll("[data-beam]").forEach((b) => b.addEventListener("click", () => { st.which = b.dataset.beam; save(); loadBeam(BEAMS[st.which], 100); updateText(); }));
+      $("predMiss").addEventListener("click", () => { const v = $("predMissIn").value; if (!v) return; st.prediction = v; save(); stageUpdate(); });
+    },
+    measure() {
+      const st = S.measure;
+      loadBeam(BEAMS[st.which], 100);
+      text.innerHTML = "<p>Beams A, B, C and D all balance at 5, yet they swing differently. Build a number that tells them apart. Choose the pieces, then compare its value with each beam's swing.</p>";
+      const opt = (id, label, choices, cur) => `<label for="${id}">${label}</label><select id="${id}">${choices.map(([v, t]) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`).join("")}</select>`;
+      tools.innerHTML = `<div class="panel"><h2>Your measure</h2><div class="controls">`
+        + opt("mStart", "For each tile, take", [["signed", "its signed distance from the balance point"], ["dist", "its distance from the balance point"]], st.start)
+        + `</div><div class="controls">` + opt("mTransform", "then", [["none", "leave it as it is"], ["abs", "take its absolute value"], ["square", "square it"]], st.transform)
+        + `</div><div class="controls">` + opt("mCombine", "and combine the tiles by", [["average", "averaging (each tile counts equally)"], ["max", "taking the largest"]], st.combine)
+        + `</div><p class="read" id="mFormula"></p></div>`
+        + `<div class="controls" role="group" aria-label="Show a beam">${["A", "B", "C", "D"].map((k) => `<button data-beam="${k}">Show beam ${k}</button>`).join("")}</div>`
+        + `<table><caption>Your measure on each beam, beside its swing</caption><thead><tr><th scope="col">Beam</th><th scope="col">Your measure</th><th scope="col">Swing after a push</th></tr></thead><tbody id="mRows"></tbody></table>`
+        + `<div id="mVerdict" class="status" role="status"></div><div id="mSquare" class="panel" hidden></div>`;
+      for (const id of ["mStart", "mTransform", "mCombine"]) $(id).addEventListener("change", () => {
+        st.start = $("mStart").value; st.transform = $("mTransform").value; st.combine = $("mCombine").value;
+        st.tried[measureKey()] = true; countMove(); save(); stageUpdate();
+      });
+      tools.querySelectorAll("[data-beam]").forEach((b) => b.addEventListener("click", () => { st.which = b.dataset.beam; save(); loadBeam(BEAMS[st.which], 100); updateText(); }));
+    },
+    design() {
+      const st = S.design;
+      loadBeam(st.counts, mean(st.counts) * 20);
+      text.innerHTML = "<p>Now the number of tiles is yours to choose, from 1 to 40, so any probability that is a fraction with denominator up to 40 can be built. The pivot follows the balance point. The beam starts with 7 tiles at 0 and 3 at 1: a variable that is 1 with probability 0.3.</p>";
+      tools.innerHTML = `<div class="panel read"><p id="dRead"></p><button id="dRecord">Record this shape</button></div>`
+        + predictBox("predDes", "Keep the tiles on positions 0 and 1 only. Which probability of a 1 gives the largest variance?",
+          `<label for="predDesIn">Probability</label><input id="predDesIn" type="number" min="0" max="1" step="0.05">`)
+        + `<table><caption>Shapes you recorded</caption><thead><tr><th scope="col">Tiles</th><th scope="col">Mean</th><th scope="col">Variance</th><th scope="col">Shape</th></tr></thead><tbody id="dRows"></tbody></table>`
+        + `<p class="note">Try a uniform shape too: one tile on each position from a to b.</p>`;
+      $("dRecord").addEventListener("click", () => {
+        st.records.push({ counts: counts.slice() }); save(); H.event("commit", $("dRecord"), "Recorded."); stageUpdate();
+      });
+      $("predDes").addEventListener("click", () => { const v = parseFloat($("predDesIn").value); if (!(v >= 0 && v <= 1)) return; st.prediction = v; save(); stageUpdate(); });
+    },
+    world() {
+      const st = S.world;
+      loadBeam(st.counts, mean(st.counts) * 20);
+      text.innerHTML = "<p>Change the whole beam at once: shift it, reflect it or stretch it. Before each change, predict what happens to the balance point and to the variance. The pivot follows the balance point, and you can push the beam after each change.</p>";
+      const opts = Object.entries(OPS).map(([k, o]) => `<option value="${k}">${o.label}</option>`).join("");
+      tools.innerHTML = `<div class="panel"><p class="read" id="wRead"></p>`
+        + `<div class="controls"><label for="wOp">Change</label><select id="wOp">${opts}</select></div>`
+        + `<div class="controls"><label for="wMean">The balance point will</label><select id="wMean"><option value="">choose</option><option value="stays">stay where it is</option><option value="moves">move</option></select></div>`
+        + `<div class="controls"><label for="wVar">The variance will</label><select id="wVar"><option value="">choose</option><option value="same">stay the same</option><option value="double">double</option><option value="four">be multiplied by 4</option><option value="other">change some other way</option></select></div>`
+        + `<div class="controls"><button class="primary" id="wApply">Predict, then apply</button><button id="wReset">Start from the original shape</button></div>`
+        + `<div id="wStatus" class="status" role="status">Nothing changed yet.</div></div>`;
+      below.innerHTML = `<table><caption>Your changes</caption><thead><tr><th scope="col">Change</th><th scope="col">Balance point</th><th scope="col">Variance</th><th scope="col">Your predictions</th></tr></thead><tbody id="wRows"></tbody></table>`
+        + `<div id="wReveal" class="status ok" role="status" hidden></div>`;
+      $("wApply").addEventListener("click", () => {
+        const op = $("wOp").value, pm = $("wMean").value, pv = $("wVar").value, el = $("wStatus");
+        if (!pm || !pv) { el.className = "status bad"; el.textContent = "Make both predictions first."; return; }
+        const out = applyOp(counts, op);
+        if (!out) { el.className = "status bad"; el.textContent = "That change would push tiles off the beam. Try another change, or start from the original shape."; H.event("wall", svg, el.textContent); return; }
+        const m0 = mean(), v0 = variance(), m1 = mean(out), v1 = variance(out);
+        const meanAns = Math.abs(m1 - m0) < 1e-9 ? "stays" : "moves";
+        const ratio = v1 / v0, varAns = Math.abs(ratio - 1) < 1e-9 ? "same" : Math.abs(ratio - 2) < 1e-9 ? "double" : Math.abs(ratio - 4) < 1e-9 ? "four" : "other";
+        const okM = pm === meanAns, okV = pv === varAns;
+        st.history.push({ op, m0, m1, v0, v1, okM, okV }); st.tried[OPS[op].kind] = true;
+        loadBeam(out, m1 * 20); countMove(); syncBack();
+        el.className = "status " + (okM && okV ? "ok" : "bad");
+        el.textContent = `${OPS[op].label}: the balance point went from ${fmt(m0)} to ${fmt(m1)} and the variance from ${fmt(v0, 4)} to ${fmt(v1, 4)}. ` + (okM && okV ? "Both predictions held." : `Your prediction for the ${!okM && !okV ? "balance point and the variance" : !okM ? "balance point" : "variance"} did not hold.`);
+        H.event(okM && okV ? "success" : "fail", el, el.textContent);
+        $("wMean").value = ""; $("wVar").value = ""; updateText();
+      });
+      $("wReset").addEventListener("click", () => { loadBeam(BEAMS.world, mean(BEAMS.world) * 20); syncBack(); updateText(); });
+    },
+    offcentre() {
+      const st = S.offcentre;
+      loadBeam(BEAMS.off, st.pivotQ);
+      text.innerHTML = "<p>Here the pivot moves freely, and the beam tips whenever it is off balance. How hard the beam is to turn about the pivot depends on each tile's squared distance from the pivot. Move the pivot and watch the average squared distance from it, plotted below. Where is it smallest?</p>";
+      tools.innerHTML = predictBox("predOff", "At which pivot position will the average squared distance be smallest? Enter a position from 0 to 10.",
+        `<label for="predOffIn">Position</label><input id="predOffIn" type="number" min="0" max="10" step="0.05">`);
+      below.innerHTML = `<div class="panel"><label><input type="checkbox" id="oAbs"${st.showAbs ? " checked" : ""}> Also plot the average absolute distance</label>`
+        + `<svg id="oChart" viewBox="0 0 560 220" role="img" aria-labelledby="oChartT"><title id="oChartT">Average distance from the pivot at each pivot position you have tried; the table below gives the same values.</title></svg>`
+        + `<table><caption>Pivot positions you have tried (nearest to the smallest first)</caption><thead><tr><th scope="col">Pivot</th><th scope="col">Average squared distance</th><th scope="col" id="oAbsHead">Average absolute distance</th></tr></thead><tbody id="oRows"></tbody></table></div>`
+        + `<div id="oReveal" class="status ok" role="status" hidden></div>`;
+      $("predOff").addEventListener("click", () => {
+        const v = parseFloat($("predOffIn").value);
+        if (!(v >= 0 && v <= 10)) { $("predOffOut").textContent = "Enter a number from 0 to 10."; return; }
+        st.prediction = v; st.visited[Math.round(pivotQ)] = true; save(); $("pivotCtl").disabled = false; stageUpdate();
+      });
+      $("oAbs").addEventListener("change", (e) => { st.showAbs = e.target.checked; save(); stageUpdate(); });
+      $("pivotCtl").disabled = st.prediction === null;
+    },
+    coming() {
+      text.innerHTML = "<p>This stage is planned for the next version of the lab.</p>";
+      tools.innerHTML = "";
+    },
+  };
+
+  // measure workbench
+  // stage 4: whole-beam changes (each maps a position to a position)
+  const OPS = {
+    right: { label: "Shift right by 1", kind: "shift", map: (x) => x + 1 },
+    left: { label: "Shift left by 1", kind: "shift", map: (x) => x - 1 },
+    reflect: { label: "Reflect about 5", kind: "reflect", map: (x) => 10 - x },
+    stretch: { label: "Stretch away from 5 by a factor of 2", kind: "stretch", map: (x) => 2 * x - 5 },
+    shrink: { label: "Shrink toward 5 by a factor of 2", kind: "stretch", map: (x) => (x + 5) / 2 },
+  };
+  function applyOp(cs, op) {
+    const out = Array(N_POS).fill(0);
+    for (let i = 0; i < N_POS; i++) {
+      if (!cs[i]) continue;
+      const j = OPS[op].map(i);
+      if (j < 0 || j > 10 || j !== Math.round(j)) return null;
+      out[j] += cs[i];
+    }
+    return out;
+  }
+  function measureKey() { const m = S.measure; return `${m.start}|${m.transform}|${m.combine}`; }
+  function measureOn(cs) {
+    const m = S.measure, mu = mean(cs), n = total(cs);
+    const f = (d) => { let v = m.start === "dist" ? Math.abs(d) : d; if (m.transform === "abs") v = Math.abs(v); if (m.transform === "square") v = v * v; return v; };
+    if (m.combine === "average") return cs.reduce((a, c, i) => a + c * f(i - mu), 0) / n;
+    return Math.max(...cs.map((c, i) => (c > 0 ? f(i - mu) : -Infinity)));
+  }
+  function measureWords() {
+    const m = S.measure;
+    const piece = (m.start === "dist" ? "distance" : "signed distance") + (m.transform === "abs" ? ", made positive" : m.transform === "square" ? ", squared" : "");
+    return `Your measure: the ${m.combine === "average" ? "average" : "largest"} of each tile's ${piece}.`;
+  }
+  function measureKind() {
+    const m = S.measure, signed = m.start === "signed" && m.transform === "none";
+    if (m.combine === "average" && signed) return "zero";
+    if (m.transform === "square") return m.combine === "average" ? "square" : "max";
+    return m.combine === "average" ? "absolute" : "max";
+  }
+
+  function onPush(r) {
+    const label = r.hitStop ? "hit the ground" : `${r.peak.toFixed(1)} degrees`;
+    if (S.current === "missing") { S.missing.swings[S.missing.which] = label; save(); }
+    if (S.current === "measure") { S.measure.swings[S.measure.which] = r.hitStop ? Infinity : r.peak; save(); }
+    stageUpdate();
+  }
+
+  function stageUpdate() {
+    const id = S.current;
+    if (id === "balance") {
+      const st = S.balance, el = $("balReveal");
+      if (!el) return;
+      if (balanced() && st.prediction !== null) {
+        if (!st.solved) { st.solved = true; save(); H.event("success", el, "Balanced."); }
+        el.hidden = false; el.className = "status ok";
+        el.innerHTML = `Balanced at ${pivot().toFixed(2)}. You predicted ${st.prediction}. This balance point has a name: the <i>mean</i>, or expected value, E[X] = &Sigma; x p(x). Check it: the tiles give (1&times;2 + 2&times;5 + 3&times;6 + 4&times;4 + 7&times;3) / 20 = 67/20 = 3.35.`;
+      } else if (el) el.hidden = true;
+    }
+    if (id === "missing") {
+      const st = S.missing, rows = $("missRows");
+      if (!rows) return;
+      rows.innerHTML = ["A", "B"].map((k) => `<tr><th scope="row">${k}</th><td>5.00</td><td>${st.swings[k] || "not pushed yet"}</td></tr>`).join("");
+      $("push").disabled = st.prediction === null;
+      $("predMissOut").textContent = st.prediction === null ? "Lock in a prediction to unlock the push." : `Your prediction: ${st.prediction === "same" ? "the same" : "beam " + st.prediction}.`;
+      if (st.prediction !== null) { $("predMissIn").value = st.prediction; $("predMiss").disabled = true; }
+      const el = $("missReveal");
+      if (st.swings.A && st.swings.B) {
+        el.hidden = false; el.className = "status ok";
+        el.textContent = "Both beams balance at 5, so the mean is the same, yet A swings much farther than B. B's tiles sit far from the pivot, and tiles far out resist turning. The mean says where the beam balances; it says nothing about how the probability is spread around that point. Stage 3 asks you to measure that spread.";
+        if (!st.revealed) { st.revealed = true; save(); }
+      } else el.hidden = true;
+    }
+    if (id === "measure") {
+      const st = S.measure, rows = $("mRows");
+      if (!rows) return;
+      $("mFormula").textContent = measureWords();
+      rows.innerHTML = ["A", "B", "C", "D"].map((k) => { const s = st.swings[k]; return `<tr><th scope="row">${k}</th><td>${fmt(measureOn(BEAMS[k]))}</td><td>${s === undefined ? "push to see" : s === Infinity ? "hit the ground" : fmt(s, 1) + " degrees"}</td></tr>`; }).join("");
+      const kind = measureKind(), v = $("mVerdict");
+      const msgs = {
+        zero: ["bad", "Every beam gives 0. Signed distances on the left cancel those on the right, and that cancelling is exactly what balancing means. This measure cannot see spread."],
+        absolute: ["ok", "This separates the beams, and it is a legitimate measure of spread: the average absolute distance from the mean. Push all four beams and compare its order with the swings. Does C sit where you expect?"],
+        square: ["ok", "This separates the beams too, and it puts them in exactly the order of their swings. The beam's resistance to turning adds up each tile's squared distance from the pivot, so this measure is the one the beam itself responds to. It has a name: the variance."],
+        max: ["bad", "This looks only at the farthest tile. Beams A and D give the same value, yet they swing differently: it ignores how much probability sits out there."],
+      };
+      v.className = "status " + msgs[kind][0]; v.textContent = msgs[kind][1];
+      const sq = $("mSquare");
+      if (st.tried["signed|square|average"] || st.tried["dist|square|average"] || kind === "square") {
+        const cs = BEAMS[st.which], ex2 = cs.reduce((a, c, i) => a + c * i * i, 0) / total(cs), m = mean(cs);
+        sq.hidden = false;
+        sq.innerHTML = `<h2>What squaring gives you</h2><p>Both the average absolute distance and the average squared distance are fair ways to measure spread. Squaring has particular advantages:</p><ul>`
+          + `<li>It matches the beam: only the squared version orders the beams the way they swing.</li>`
+          + `<li>It obeys a clean identity. For beam ${st.which}: the average of x&sup2; is ${fmt(ex2)}, the mean squared is ${fmt(m * m)}, and their difference is ${fmt(ex2 - m * m)}, the same as the variance ${fmt(variance(cs))}.</li>`
+          + `<li>Stretching a beam by a factor a multiplies it by a&sup2;. Stage 4, in the next version, lets you test that.</li></ul>`;
+      } else sq.hidden = true;
+    }
+    if (id === "world") {
+      const st = S.world, r = $("wRead");
+      if (!r) return;
+      r.textContent = `Now: balance point ${fmt(mean())}, variance ${fmt(variance(), 4)}.`;
+      const yes = (b) => (b ? "held" : "did not hold");
+      $("wRows").innerHTML = st.history.map((h) => `<tr><td>${OPS[h.op].label}</td><td>${fmt(h.m0)} to ${fmt(h.m1)}</td><td>${fmt(h.v0, 4)} to ${fmt(h.v1, 4)}</td><td>balance point ${yes(h.okM)}, variance ${yes(h.okV)}</td></tr>`).join("");
+      const el = $("wReveal");
+      if (st.tried.shift && st.tried.reflect && st.tried.stretch) {
+        el.hidden = false;
+        el.innerHTML = "Shifting moves the balance point by the same amount and leaves the variance alone, because every distance from the balance point is unchanged. Reflecting sends the balance point m to 10 &minus; m, and the variance stays, because squared distances ignore direction. Stretching by 2 doubles every distance from the balance point, so every squared distance, and the variance, is multiplied by 4. In symbols, for numbers a and b: E[aX + b] = aE[X] + b and Var(aX + b) = a&sup2; Var(X).";
+      } else el.hidden = true;
+    }
+    if (id === "offcentre") {
+      const st = S.offcentre, rows = $("oRows");
+      if (!rows) return;
+      const cs = BEAMS.off, n = total(cs), m = mean(cs);
+      const sqAt = (f) => cs.reduce((a, c, i) => a + c * (i - f) ** 2, 0) / n;
+      const absAt = (f) => cs.reduce((a, c, i) => a + c * Math.abs(i - f), 0) / n;
+      const qs = Object.keys(st.visited).map(Number).sort((a, b) => a - b);
+      $("predOffOut").textContent = st.prediction === null ? "Lock in a prediction to unlock the pivot." : `Your prediction: ${st.prediction}. Now move the pivot.`;
+      if (st.prediction !== null) { $("predOffIn").value = st.prediction; $("predOff").disabled = true; $("predOffIn").disabled = true; }
+      $("oAbsHead").hidden = !st.showAbs;
+      const best = qs.slice().sort((a, b) => sqAt(a / 20) - sqAt(b / 20));
+      rows.innerHTML = best.slice(0, 8).map((q) => `<tr><td>${fmt(q / 20)}</td><td>${fmt(sqAt(q / 20), 4)}</td>${st.showAbs ? `<td>${fmt(absAt(q / 20), 4)}</td>` : ""}</tr>`).join("");
+      // chart
+      const tried = qs.flatMap((q) => [sqAt(q / 20)].concat(st.showAbs ? [absAt(q / 20)] : []));
+      const X = (f) => 40 + 50 * f, yMax = Math.max(1, ...tried) * 1.15, Y = (v) => 200 - 180 * v / yMax;
+      let g = `<line x1="40" y1="200" x2="540" y2="200" stroke="#9aa3b2"/>` + Array.from({ length: 11 }, (_, i) => `<text x="${X(i)}" y="215" font-size="11" text-anchor="middle" fill="#5b6475">${i}</text>`).join("");
+      g += qs.map((q) => `<circle cx="${X(q / 20)}" cy="${Y(sqAt(q / 20))}" r="3.5" fill="#2f5d8a"/>`).join("");
+      if (st.showAbs) g += qs.map((q) => `<circle cx="${X(q / 20)}" cy="${Y(absAt(q / 20))}" r="3.5" fill="none" stroke="#b4441b" stroke-width="1.5"/>`).join("");
+      g += `<line x1="${X(pivot())}" y1="20" x2="${X(pivot())}" y2="200" stroke="#e3a21a" stroke-dasharray="4 3"/>`;
+      $("oChart").innerHTML = $("oChart").querySelector("title").outerHTML + g;
+      const mq = Math.round(m * 20), el = $("oReveal");
+      if (st.visited[mq] && qs.some((q) => q < mq) && qs.some((q) => q > mq)) {
+        if (!st.revealed) { st.revealed = true; save(); H.event("success", el, "Found the smallest."); }
+        el.hidden = false;
+        el.innerHTML = `The average squared distance is smallest at ${fmt(m)}, the balance point, where it equals the variance, ${fmt(variance(cs), 4)}. At any pivot f it is the variance plus (${fmt(m)} &minus; f)&sup2;: moving away from the mean adds the square of the distance moved. So if a guess is charged by its squared error, the mean is the best single guess. The average absolute distance behaves differently: it is smallest at 3, the median, the position with at least half the tiles on each side.${st.showAbs ? "" : " Tick the box above the chart to see it."}`;
+      } else el.hidden = true;
+    }
+    if (id === "design") {
+      const st = S.design, r = $("dRead");
+      if (!r) return;
+      r.textContent = `Mean ${fmt(mean())}, variance ${fmt(variance(), 4)}. Average of x squared minus the mean squared: ${fmt(counts.reduce((a, c, i) => a + c * i * i, 0) / total() - mean() ** 2, 4)}.`;
+      $("dRows").innerHTML = st.records.map((rec) => `<tr><td>${total(rec.counts)}</td><td>${fmt(mean(rec.counts))}</td><td>${fmt(variance(rec.counts), 4)}</td><td>${rec.counts.join(" ")}</td></tr>`).join("");
+      $("predDesOut").textContent = st.prediction === null ? "" : `Your prediction: ${st.prediction}. Build shapes on 0 and 1 with different numbers of 1s and record them to check.`;
+      if (st.prediction !== null) { $("predDesIn").value = st.prediction; }
+    }
+    writeSession();
+  }
+
+  // ---- navigation, timing ----
+  let stageStart = performance.now();
+  function banking() { const now = performance.now(); if (!document.hidden) S.time[S.current] = (S.time[S.current] || 0) + (now - stageStart) / 1000; stageStart = now; }
+  document.addEventListener("visibilitychange", () => { banking(); save(); });
+  function renderNav() {
+    $("stageNav").innerHTML = STAGES.map((s) => `<button data-stage="${s.id}"${s.id === S.current ? ' aria-current="step"' : ""}>${s.title}${doneMark(s.id)}</button>`).join("");
+    $("stageNav").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => go(b.dataset.stage)));
+  }
+  function doneMark(id) {
+    const w = S.world.tried;
+    const d = id === "balance" ? S.balance.solved : id === "missing" ? S.missing.revealed : id === "measure" ? !!S.measure.tried["signed|square|average"] || !!S.measure.tried["dist|square|average"]
+      : id === "world" ? !!(w.shift && w.reflect && w.stretch) : id === "offcentre" ? S.offcentre.revealed : false;
+    return d ? '<span class="done" aria-label="(done)">&check;</span>' : "";
+  }
+  function go(id) {
+    banking(); S.current = id; save(); below.innerHTML = "";
+    const st = stage();
+    $("stageTitle").textContent = st.title;
+    $("pivotCtl").disabled = !st.pivot;
+    $("editRow").hidden = !st.edit;
+    $("push").disabled = !!st.coming || !!st.noPush;
+    $("kbdNote").hidden = !st.tiles;
+    (st.coming ? RENDER.coming : RENDER[id])();
+    renderNav(); updateText();
+  }
+  function writeSession() {
+    banking();
+    const lines = STAGES.filter((s) => !s.coming).map((s) => `${s.title}: ${Math.round(S.time[s.id] || 0)} s, ${S.moves[s.id] || 0} moves`);
+    const tot = Object.values(S.time).reduce((a, b) => a + b, 0);
+    $("sessionOut").textContent = lines.join("\n") + `\nTotal: ${Math.round(tot)} s`;
+  }
+  $("copySession").addEventListener("click", () => { writeSession(); navigator.clipboard && navigator.clipboard.writeText($("sessionOut").textContent).catch(() => {}); H.announce("Session summary copied."); });
+
+  const linked = new URLSearchParams(location.search).get("stage");   // ?stage=world opens a stage directly
+  const startAt = STAGES.some((x) => x.id === linked) ? linked : (S.current || "balance");
+  drawStatic(); go(startAt); requestAnimationFrame(frame);
+
+  // ---- ?selftest drives the real controls and writes a report into the page ----
+  if (/[?&]selftest\b/.test(location.search)) {
+    const log = [];
+    try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    S = fresh(); go("balance");
+    $("pivotCtl").value = "3.35"; $("pivotCtl").dispatchEvent(new Event("input"));
+    log.push("balance: pivot locked before prediction: " + (pivotQ === 120));
+    $("predBalIn").value = "4"; $("predBal").click();
+    $("pivotCtl").value = "3.35"; $("pivotCtl").dispatchEvent(new Event("input"));
+    log.push("balance: solved after prediction: " + (S.balance.solved && !$("balReveal").hidden));
+    go("missing"); $("predMissIn").value = "B"; $("predMiss").click();
+    tools.querySelector('[data-beam="A"]').click(); $("push").click();
+    tools.querySelector('[data-beam="B"]').click(); $("push").click();
+    log.push(`missing: swings A ${S.missing.swings.A}, B ${S.missing.swings.B}, revealed ${S.missing.revealed}`);
+    go("measure");
+    const swing = {};
+    for (const k of ["A", "B", "C", "D"]) { tools.querySelector(`[data-beam="${k}"]`).click(); $("push").click(); swing[k] = S.measure.swings[k]; }
+    const setM = (a, b, c) => { $("mStart").value = a; $("mTransform").value = b; $("mCombine").value = c; $("mCombine").dispatchEvent(new Event("change")); };
+    const vals = () => ["A", "B", "C", "D"].map((k) => measureOn(BEAMS[k]));
+    setM("signed", "none", "average"); log.push("signed average: " + vals().map((v) => fmt(v)).join(" ") + " | " + $("mVerdict").textContent.slice(0, 22));
+    setM("signed", "abs", "average"); const ab = vals(); log.push("absolute average: " + ab.map((v) => fmt(v)).join(" "));
+    setM("signed", "square", "average"); const sq = vals(); log.push("squared average: " + sq.map((v) => fmt(v)).join(" "));
+    const order = (arr) => ["A", "B", "C", "D"].map((k, i) => [k, arr[i]]).sort((x, y) => x[1] - y[1]).map((x) => x[0]).join("");
+    const swingOrder = ["A", "B", "C", "D"].map((k) => [k, -swing[k]]).sort((x, y) => x[1] - y[1]).map((x) => x[0]).join("");
+    log.push(`order, least to most resistant: swing: ${swingOrder}; squared ${order(sq)}; absolute ${order(ab)}`);
+    log.push("square panel shown: " + !$("mSquare").hidden);
+    setM("signed", "abs", "max"); log.push("max: A " + fmt(measureOn(BEAMS.A)) + " D " + fmt(measureOn(BEAMS.D)));
+    go("design");
+    log.push("design start variance (Bernoulli 0.3): " + fmt(variance(), 4));
+    $("posSel").value = "1"; $("addTile").click(); $("posSel").value = "0"; $("removeTile").click();
+    log.push(`design after +1 at 1, -1 at 0: n ${total()}, p ${fmt(counts[1] / total())}, variance ${fmt(variance(), 4)}, pivot at mean ${balanced()}`);
+    for (let k = 0; k < 40; k++) $("addTile").click();
+    log.push("design cap: " + total());
+    // stage 4
+    go("world");
+    const applyW = (op, pm, pv) => { $("wOp").value = op; $("wMean").value = pm; $("wVar").value = pv; $("wApply").click(); return $("wStatus").textContent; };
+    log.push("world start: mean " + fmt(mean()) + ", var " + fmt(variance(), 4));
+    log.push("world no prediction: " + applyW("right", "", "").slice(0, 30));
+    log.push("world shift: " + applyW("right", "moves", "same"));
+    $("wReset").click();
+    log.push("world stretch: " + applyW("stretch", "moves", "double"));
+    const before = counts.join(" ");
+    log.push("world second stretch refused: " + applyW("stretch", "moves", "four").slice(0, 45) + " | unchanged " + (counts.join(" ") === before));
+    log.push("world shrink back: var " + (applyW("shrink", "moves", "other"), fmt(variance(), 4)));
+    log.push("world reflect: " + applyW("reflect", "moves", "same"));
+    log.push("world reveal shown: " + !$("wReveal").hidden + ", pivot at mean " + balanced());
+    // stage 6
+    go("offcentre");
+    $("pivotCtl").value = "3.35"; $("pivotCtl").dispatchEvent(new Event("input"));
+    log.push("offcentre pivot locked before prediction: " + (pivotQ === 160));
+    log.push("offcentre push disabled: " + $("push").disabled);
+    $("predOffIn").value = "5"; $("predOff").click();
+    for (const v of ["5", "4"]) { $("pivotCtl").value = v; $("pivotCtl").dispatchEvent(new Event("input")); }
+    log.push("offcentre revealed with only one side tried: " + !$("oReveal").hidden);
+    for (const v of ["3.35", "3.3"]) { $("pivotCtl").value = v; $("pivotCtl").dispatchEvent(new Event("input")); }
+    log.push("offcentre revealed: " + !$("oReveal").hidden + "; best row: " + $("oRows").rows[0].textContent);
+    const offSq = (f) => BEAMS.off.reduce((a, c, i) => a + c * (i - f) ** 2, 0) / 20, offAbs = (f) => BEAMS.off.reduce((a, c, i) => a + c * Math.abs(i - f), 0) / 20;
+    let bestAbs = 0; for (let q = 0; q <= 200; q++) if (offAbs(q / 20) < offAbs(bestAbs / 20) - 1e-12) bestAbs = q;
+    log.push(`identity at f=5: ${fmt(offSq(5), 4)} = ${fmt(variance(BEAMS.off), 4)} + ${fmt((5 - 3.35) ** 2, 4)}; absolute smallest at ${fmt(bestAbs / 20)}`);
+    $("oAbs").click(); log.push("abs column shown: " + !$("oAbsHead").hidden + ", chart points " + $("oChart").querySelectorAll("circle").length);
+    go("balance");
+    log.push("free navigation keeps state: " + (S.balance.solved && pivotQ === 67));
+    $("pivotCtl").value = "2"; go("missing"); log.push("pivot frozen in missing: " + $("pivotCtl").disabled);
+    const reloaded = JSON.parse(localStorage.getItem(KEY) || "{}");
+    log.push("saved: " + (reloaded.balance && reloaded.balance.solved) + ", records survive " + Array.isArray(reloaded.design && reloaded.design.records));
+    writeSession(); log.push("session: " + $("sessionOut").textContent.split("\n").length + " lines");
+    document.body.insertAdjacentHTML("beforeend", '<pre id="selftest">' + log.join("\n") + "</pre>");
+    if (linked) go(startAt);
+  }
+  window.__lab = { get S() { return S; }, measureOn, variance, mean, BEAMS, go };
+})();
+</script>
+</body>
+</html>

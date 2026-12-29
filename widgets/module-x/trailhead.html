@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trailhead: the closest point</title>
+<style>
+  :root { --ink: #1d2433; --accent: #152f52; --v: #b4441b; --q: #1f6f5c; --muted: #5b6475; --bg: #f6f7fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fff; }
+  main { max-width: 860px; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.35rem; margin: 0 0 .4rem; }
+  .lead { margin: 0 0 1rem; }
+  fieldset { border: 1px solid #c9cfdb; border-radius: 6px; padding: .6rem .9rem; margin: 0 0 1rem; }
+  legend { font-weight: 600; padding: 0 .3rem; }
+  label { display: block; margin: .15rem 0; }
+  button { font: inherit; padding: .35rem .9rem; border: 1px solid var(--accent); border-radius: 4px; background: #fff; color: var(--accent); cursor: pointer; }
+  button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid #e3a21a; outline-offset: 2px; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: 1rem; align-items: start; }
+  @media (max-width: 680px) { .stage { grid-template-columns: 1fr; } }
+  svg { width: 100%; height: auto; background: var(--bg); border-radius: 6px; display: block; }
+  .readout { font-variant-numeric: tabular-nums; }
+  .readout div { display: flex; justify-content: space-between; border-bottom: 1px solid #e3e6ec; padding: .2rem 0; }
+  .controls { margin: .8rem 0; }
+  input[type=range] { width: 100%; }
+  table { border-collapse: collapse; width: 100%; margin: .6rem 0; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: .25rem .5rem; border-bottom: 1px solid #e3e6ec; }
+  caption { text-align: left; font-weight: 600; padding-bottom: .3rem; }
+  .reveal { border-left: 4px solid var(--q); padding: .4rem .8rem; background: #eef6f3; }
+  .note { color: var(--muted); font-size: .92rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The closest point</h1>
+  <p class="lead">A line runs through the origin in the direction of the arrow <i>u</i>. The square marks a point <i>v</i> that sits off the line. Slide a dot along the line and find where it comes closest to <i>v</i>.</p>
+
+  <fieldset id="predict">
+    <legend>Before you explore</legend>
+    <p style="margin:.2rem 0 .5rem">Suppose the arrow were twice as long and pointed the same way. The line itself would not change. Would the closest point to <i>v</i> move?</p>
+    <label><input type="radio" name="pred" value="farther"> It would move farther from the origin</label>
+    <label><input type="radio" name="pred" value="closer"> It would move closer to the origin</label>
+    <label><input type="radio" name="pred" value="same"> It would stay where it is</label>
+    <p style="margin:.5rem 0 0"><button id="commit" disabled>Lock in my prediction</button> <span id="predNote" class="note"></span></p>
+  </fieldset>
+
+  <div class="stage">
+    <div>
+      <svg id="plane" viewBox="0 0 550 450" role="img" aria-labelledby="planeTitle planeDesc">
+        <title id="planeTitle">The line, the arrow u, the point v and your dot</title>
+        <desc id="planeDesc"></desc>
+        <g id="grid"></g>
+        <line id="line" stroke="#7f93b3" stroke-width="2.5"/>
+        <line id="arrow" stroke="var(--accent)" stroke-width="4" marker-end="url(#head)"/>
+        <defs><marker id="head" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#152f52"/></marker></defs>
+        <line id="resid" stroke="var(--v)" stroke-width="2" stroke-dasharray="6 5"/>
+        <path id="corner" fill="none" stroke="var(--q)" stroke-width="2"/>
+        <rect id="vpt" width="14" height="14" fill="var(--v)"/>
+        <circle id="qpt" r="8" fill="var(--q)" stroke="#fff" stroke-width="2"/>
+        <text id="vlab" font-size="16" fill="var(--v)">v</text>
+        <text id="ulab" font-size="16" fill="var(--accent)" font-style="italic">u</text>
+      </svg>
+      <div class="controls">
+        <label for="t">Position of the dot along the line, as a multiple <i>t</i> of the arrow</label>
+        <input id="t" type="range" min="-1" max="3.5" step="0.01" value="0.5">
+        <p style="margin:.4rem 0 0"><button id="double" aria-pressed="false" disabled>Make the arrow twice as long</button></p>
+      </div>
+    </div>
+    <div class="readout" aria-label="Readings">
+      <div><span>Arrow <i>u</i></span><span id="rU"></span></div>
+      <div><span><i>t</i></span><span id="rT"></span></div>
+      <div><span>Dot</span><span id="rQ"></span></div>
+      <div><span>Distance to <i>v</i></span><span id="rD"></span></div>
+      <div><span>Residual &middot; <i>u</i></span><span id="rR"></span></div>
+      <p class="note">The residual is the dashed segment from the dot to <i>v</i>.</p>
+    </div>
+  </div>
+  <p id="live" class="sr" role="status" aria-live="polite"></p>
+
+  <table>
+    <caption>Your closest so far, for each arrow</caption>
+    <thead><tr><th scope="col">Arrow <i>u</i></th><th scope="col">Closest distance</th><th scope="col"><i>t</i> there</th><th scope="col">Dot there</th></tr></thead>
+    <tbody id="records"></tbody>
+  </table>
+  <div id="reveal" class="reveal" hidden></div>
+</main>
+<script>
+(() => {
+  const V = [4, 3], U0 = [2, 1];
+  const S = 50, OX = 150, OY = 300;                 // 50 px per unit; origin at (150, 300)
+  const sx = (x) => OX + S * x, sy = (y) => OY - S * y;
+  const $ = (id) => document.getElementById(id);
+  const fmt = (x) => (Math.abs(x) < 5e-10 ? 0 : x).toFixed(2);
+  const fmtV = (p) => "(" + fmt(p[0]) + ", " + fmt(p[1]) + ")";
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+
+  let scaleK = 1;                                    // 1: original arrow, 2: doubled
+  let predicted = null;
+  const best = { 1: null, 2: null };                 // best {d, t, q} found by the learner, per arrow
+  const trueMin = Math.sqrt(dot(V, V) - dot(V, U0) ** 2 / dot(U0, U0));
+
+  // grid
+  const g = $("grid");
+  for (let x = -3; x <= 8; x++) g.insertAdjacentHTML("beforeend", `<line x1="${sx(x)}" y1="0" x2="${sx(x)}" y2="450" stroke="${x === 0 ? "#9aa3b2" : "#e1e4ea"}"/>`);
+  for (let y = -3; y <= 6; y++) g.insertAdjacentHTML("beforeend", `<line x1="0" y1="${sy(y)}" x2="550" y2="${sy(y)}" stroke="${y === 0 ? "#9aa3b2" : "#e1e4ea"}"/>`);
+  const L = 12;
+  $("line").setAttribute("x1", sx(-L * U0[0])); $("line").setAttribute("y1", sy(-L * U0[1]));
+  $("line").setAttribute("x2", sx(L * U0[0]));  $("line").setAttribute("y2", sy(L * U0[1]));
+  $("vpt").setAttribute("x", sx(V[0]) - 7); $("vpt").setAttribute("y", sy(V[1]) - 7);
+  $("vlab").setAttribute("x", sx(V[0]) + 10); $("vlab").setAttribute("y", sy(V[1]) - 8);
+
+  const slider = $("t");
+  const u = () => [U0[0] * scaleK, U0[1] * scaleK];
+
+  function draw(announce) {
+    const t = parseFloat(slider.value), uu = u();
+    const q = [t * uu[0], t * uu[1]];
+    const r = [V[0] - q[0], V[1] - q[1]];
+    const d = Math.hypot(r[0], r[1]);
+    const rd = dot(r, uu);
+    $("arrow").setAttribute("x1", sx(0)); $("arrow").setAttribute("y1", sy(0));
+    $("arrow").setAttribute("x2", sx(uu[0]) - 6 * uu[0] / Math.hypot(...uu)); $("arrow").setAttribute("y2", sy(uu[1]) + 6 * uu[1] / Math.hypot(...uu));
+    $("ulab").setAttribute("x", sx(uu[0] / 2) - 4); $("ulab").setAttribute("y", sy(uu[1] / 2) + 22);
+    $("qpt").setAttribute("cx", sx(q[0])); $("qpt").setAttribute("cy", sy(q[1]));
+    $("resid").setAttribute("x1", sx(q[0])); $("resid").setAttribute("y1", sy(q[1]));
+    $("resid").setAttribute("x2", sx(V[0])); $("resid").setAttribute("y2", sy(V[1]));
+    // right-angle mark when the residual is perpendicular to the line (to display precision)
+    if (Math.abs(rd) < 0.005 && d > 1e-6) {
+      const e = [uu[0] / Math.hypot(...uu), uu[1] / Math.hypot(...uu)], n = [r[0] / d, r[1] / d], m = 0.3;
+      const a = [q[0] + m * e[0], q[1] + m * e[1]], b = [a[0] + m * n[0], a[1] + m * n[1]], c = [q[0] + m * n[0], q[1] + m * n[1]];
+      $("corner").setAttribute("d", `M${sx(a[0])},${sy(a[1])} L${sx(b[0])},${sy(b[1])} L${sx(c[0])},${sy(c[1])}`);
+    } else $("corner").setAttribute("d", "");
+    $("rU").textContent = fmtV(uu); $("rT").textContent = fmt(t); $("rQ").textContent = fmtV(q);
+    $("rD").textContent = d.toFixed(3); $("rR").textContent = fmt(rd);
+    $("planeDesc").textContent = `A line through the origin in the direction of the arrow u = ${fmtV(uu)}. The point v is at (4, 3). Your dot is on the line at ${fmtV(q)}, a distance ${d.toFixed(3)} from v.`;
+    if (announce) {
+      $("live").textContent = `t ${fmt(t)}, dot ${fmtV(q)}, distance ${d.toFixed(3)}, residual dot u ${fmt(rd)}.`;
+      const b = best[scaleK];
+      if (!b || d < b.d - 1e-12) { best[scaleK] = { d, t, q }; renderRecords(); }
+    }
+  }
+
+  function renderRecords() {
+    const rows = [1, 2].filter((k) => best[k]).map((k) => {
+      const b = best[k];
+      return `<tr><th scope="row">${fmtV([U0[0] * k, U0[1] * k])}</th><td>${b.d.toFixed(3)}</td><td>${fmt(b.t)}</td><td>${fmtV(b.q)}</td></tr>`;
+    });
+    $("records").innerHTML = rows.join("") || `<tr><td colspan="4" class="note">Move the dot to start a record.</td></tr>`;
+    maybeReveal();
+  }
+
+  function maybeReveal() {
+    const found = (k) => best[k] && best[k].d - trueMin < 5e-4;
+    if (!(predicted && found(1) && found(2))) return;
+    const said = { farther: "that it would move farther from the origin", closer: "that it would move closer to the origin", same: "that it would stay where it is" }[predicted];
+    const el = $("reveal");
+    el.innerHTML = `<p style="margin:.2rem 0">You predicted ${said}. In your records, the closest dot sits at ${fmtV(best[1].q)} for both arrows, while <i>t</i> went from ${fmt(best[1].t)} to ${fmt(best[2].t)}.</p>` +
+      `<p style="margin:.2rem 0">The closest point belongs to the line. The number <i>t</i> belongs to how you wrote its direction. And at the closest point, the residual &middot; <i>u</i> reading was 0.</p>`;
+    el.hidden = false;
+  }
+
+  document.querySelectorAll('input[name="pred"]').forEach((r) => r.addEventListener("change", () => { $("commit").disabled = false; }));
+  $("commit").addEventListener("click", () => {
+    const sel = document.querySelector('input[name="pred"]:checked');
+    if (!sel) return;
+    predicted = sel.value;
+    document.querySelectorAll('input[name="pred"]').forEach((r) => (r.disabled = true));
+    $("commit").disabled = true;
+    $("predNote").textContent = "Locked in. The arrow control is now available.";
+    $("double").disabled = false;
+    maybeReveal();
+  });
+  $("double").addEventListener("click", () => {
+    const t = parseFloat(slider.value), qT = t * scaleK;        // keep the dot where it is in the plane
+    scaleK = scaleK === 1 ? 2 : 1;
+    slider.step = scaleK === 1 ? "0.01" : "0.005";
+    slider.min = String(-1 / scaleK); slider.max = String(3.5 / scaleK);
+    slider.value = String(qT / scaleK);
+    $("double").setAttribute("aria-pressed", String(scaleK === 2));
+    $("double").textContent = scaleK === 1 ? "Make the arrow twice as long" : "Return the arrow to its first length";
+    draw(true);
+  });
+  slider.addEventListener("input", () => draw(false));
+  slider.addEventListener("change", () => draw(true));
+  renderRecords();
+  draw(false);
+
+  // ?selftest drives the real controls and writes a report into the page (for headless checks)
+  if (location.search.includes("selftest")) {
+    const log = [];
+    const setT = (v) => { slider.value = String(v); slider.dispatchEvent(new Event("change")); };
+    log.push("double disabled before prediction: " + $("double").disabled);
+    document.querySelector('input[name="pred"][value="same"]').click();
+    $("commit").click();
+    log.push("double enabled after prediction: " + !$("double").disabled);
+    setT(1.5); setT(2.2);
+    log.push("record u=(2,1): " + $("records").textContent.trim());
+    log.push("residual.u at t=2.2: " + $("rR").textContent + ", corner drawn: " + ($("corner").getAttribute("d") !== ""));
+    $("double").click();
+    log.push("after doubling, t=" + $("rT").textContent + ", dot=" + $("rQ").textContent);
+    setT(1.1);
+    log.push("reveal shown: " + !$("reveal").hidden);
+    log.push("reveal: " + $("reveal").textContent.trim());
+    document.body.insertAdjacentHTML("beforeend", '<pre id="selftest">' + log.join("\n") + "</pre>");
+  }
+})();
+</script>
+</body>
+</html>

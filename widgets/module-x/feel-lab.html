@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feel lab: the pseudo-haptic vocabulary</title>
+<style>
+  :root { --ink: #1d2433; --accent: #152f52; --ok: #1f6f5c; --bad: #a33a2a; --muted: #5b6475; --line: #c9cfdb; }
+  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #f3f4f8; }
+  main { max-width: 980px; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.35rem; margin: .2rem 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
+  .card { background: #fff; border-radius: 8px; padding: .9rem 1rem; }
+  .card h2 { font-size: 1.02rem; margin: 0 0 .2rem; }
+  .card p { margin: .2rem 0 .6rem; font-size: .93rem; color: var(--muted); }
+  .track { position: relative; height: 56px; background: #eef1f6; border-radius: 6px; touch-action: none; }
+  .knob { position: absolute; top: 8px; width: 40px; height: 40px; border-radius: 8px; background: var(--accent); cursor: grab; }
+  .knob:focus-visible, button:focus-visible { outline: 3px solid #e3a21a; outline-offset: 2px; }
+  .ticks { position: absolute; inset: auto 20px 2px 20px; display: flex; justify-content: space-between; pointer-events: none; }
+  .ticks i { width: 2px; height: 8px; background: #9aa3b2; }
+  .read { font-variant-numeric: tabular-nums; font-size: .92rem; margin-top: .4rem; }
+  button { font: inherit; padding: .35rem .9rem; border: 1px solid var(--accent); border-radius: 4px; background: #fff; color: var(--accent); cursor: pointer; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  .status { border: 2px solid var(--line); border-radius: 6px; padding: .4rem .6rem; min-height: 2.2rem; }
+  .status.ok { border-color: var(--ok); } .status.bad { border-color: var(--bad); border-style: dashed; }
+  .top { background: #fff; border-radius: 8px; padding: .8rem 1rem; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Feel lab</h1>
+    <p style="margin:.2rem 0">Each card shows one event from the shared vocabulary. Every event has three twins: motion on screen, an optional vibration, and a spoken status for screen readers. Try each with a mouse, a finger and the keyboard.</p>
+    <div class="row"><label><input type="checkbox" id="vib"> Vibrate as well (Android Chrome only)</label> <span id="vibStatus" class="read"></span></div>
+  </div>
+  <div class="grid">
+    <section class="card">
+      <h2>Detent</h2>
+      <p>The block catches at each step and pops over the gap between steps. Arrow keys move one step.</p>
+      <div class="track" id="detTrack"><div class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="knob" id="det" tabindex="0" role="slider" aria-label="Detent block" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0"></div></div>
+      <div class="read" id="detRead">Step 0</div>
+    </section>
+    <section class="card">
+      <h2>Weight</h2>
+      <p>The same hand motion moves a heavier block less. Pick a weight and drag.</p>
+      <div class="row" role="radiogroup" aria-label="Weight"><label><input type="radio" name="w" value="1" checked> 1</label><label><input type="radio" name="w" value="2"> 2</label><label><input type="radio" name="w" value="4"> 4</label></div>
+      <div class="track" id="wTrack"><div class="knob" id="wk" tabindex="0" role="slider" aria-label="Weighted block" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+      <div class="read" id="wRead">Moved 0 px for 0 px of hand motion</div>
+    </section>
+    <section class="card">
+      <h2>Wall</h2>
+      <p>At either end the block stops with a small bounce instead of sliding off.</p>
+      <div class="track" id="wallTrack"><div class="knob" id="wall" tabindex="0" role="slider" aria-label="Block between walls" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div></div>
+      <div class="read" id="wallRead">Position 50</div>
+    </section>
+    <section class="card">
+      <h2>Cost</h2>
+      <p>Widening the band costs a point per step, and the drag stiffens as the cost grows.</p>
+      <div class="track" id="costTrack"><div class="knob" id="cost" tabindex="0" role="slider" aria-label="Band width" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" style="width:40px"></div></div>
+      <div class="read" id="costRead">Width 1, cost 1</div>
+    </section>
+    <section class="card">
+      <h2>Commit</h2>
+      <p>Locking in settles the control with a short overshoot, then it stays put.</p>
+      <div class="row"><button id="commitBtn">Lock in</button><span id="commitRead" class="read">Not locked</span></div>
+    </section>
+    <section class="card">
+      <h2>Fail and success</h2>
+      <p>A failure shakes and is marked with a dashed border; a success glows and is marked with a solid one. Colour is never the only signal.</p>
+      <div class="row"><button id="failBtn">Show a failure</button><button id="okBtn">Show a success</button></div>
+      <div class="status" id="outcome" style="margin-top:.5rem">Nothing yet</div>
+    </section>
+  </div>
+</main>
+<script>
+// Pseudo-haptics kit for exploration problems (prototype, 2026-12-13).
+// One vocabulary for every widget: commit, tick, cost, wall, fail, success.
+// Every event has three twins: motion on screen (pseudo-haptic), an optional
+// vibration (Android Chrome after a tap; off by default), and a spoken status.
+(function (root) {
+  const reduce = () => root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PATTERNS = { commit: [28], tick: [6], cost: [4], wall: [18], fail: [40, 60, 40], success: [16, 40, 16, 40, 50] };
+  const state = { vibrate: false, tapped: false, live: null, lastTick: 0 };
+
+  root.addEventListener("pointerdown", () => { state.tapped = true; }, { capture: true });
+  root.addEventListener("keydown", () => { state.tapped = true; }, { capture: true });
+
+  const canVibrate = () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+
+  function pulse(kind) {
+    if (kind === "tick" || kind === "cost") {           // rate-limit fine textures
+      const now = performance.now();
+      if (now - state.lastTick < 35) return;
+      state.lastTick = now;
+    }
+    if (state.vibrate && state.tapped && canVibrate()) {
+      try { navigator.vibrate(PATTERNS[kind] || [10]); } catch (e) { /* blocked: the visual twin still runs */ }
+    }
+  }
+
+  function announce(text) {
+    if (!state.live) {
+      state.live = document.createElement("p");
+      state.live.setAttribute("role", "status");
+      state.live.setAttribute("aria-live", "polite");
+      state.live.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
+      document.body.appendChild(state.live);
+    }
+    state.live.textContent = "";
+    setTimeout(() => { state.live.textContent = text; }, 30);
+  }
+
+  // Motion twins. Each uses the Web Animations API and is skipped under reduced motion.
+  function animate(el, frames, ms) {
+    if (!el || reduce() || !el.animate) return;
+    el.animate(frames, { duration: ms, easing: "cubic-bezier(.2,.7,.3,1)" });
+  }
+  const motion = {
+    commit: (el) => animate(el, [{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(.98)" }, { transform: "scale(1)" }], 260),
+    wall: (el, dir = 1) => animate(el, [{ transform: "translateX(0)" }, { transform: `translateX(${-6 * dir}px)` }, { transform: `translateX(${2 * dir}px)` }, { transform: "translateX(0)" }], 220),
+    fail: (el) => animate(el, [0, -7, 6, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 360),
+    success: (el) => animate(el, [{ boxShadow: "0 0 0 0 rgba(31,111,92,.6)" }, { boxShadow: "0 0 0 10px rgba(31,111,92,0)" }], 600),
+  };
+
+  // Detent: pull a continuous value toward the nearest step inside a capture zone.
+  // Returns {value, step, crossed} so callers can tick when a new step is reached.
+  function detent(raw, step, capture = 0.22, prevStep = null) {
+    const k = Math.round(raw / step);
+    const off = raw / step - k;
+    const value = Math.abs(off) < capture ? k * step : raw - Math.sign(off) * capture * step;
+    return { value, step: k, crossed: prevStep !== null && k !== prevStep };
+  }
+
+  // Heavy drag: the object follows the pointer with gain = 1 / weight, so a heavier
+  // object moves less for the same hand motion (control/display ratio).
+  function heavy(delta, weight) { return delta / Math.max(1, weight); }
+
+  function vibrationStatus() {
+    if (!canVibrate()) return "This browser has no vibration support; the motion and spoken twins carry every event.";
+    return state.vibrate ? "Vibration is on. It works only after a tap, and only where the browser allows it." : "Vibration is off.";
+  }
+
+  root.Haptics = {
+    PATTERNS, pulse, announce, motion, detent, heavy, canVibrate, vibrationStatus, reduce,
+    setVibrate(on) { state.vibrate = !!on; },
+    // One call per vocabulary event: motion + vibration (+ optional words).
+    event(kind, el, words, dir) {
+      if (motion[kind]) motion[kind](el, dir);
+      pulse(kind);
+      if (words) announce(words);
+    },
+  };
+})(window);
+
+</script>
+<script>
+(() => {
+  const H = window.Haptics, $ = (id) => document.getElementById(id);
+  $("vib").addEventListener("change", (e) => { H.setVibrate(e.target.checked); $("vibStatus").textContent = H.vibrationStatus(); });
+  $("vibStatus").textContent = H.vibrationStatus();
+
+  // generic horizontal drag helper: onMove(dxFromStart) while dragging
+  function draggable(knob, onStart, onMove, onEnd) {
+    let x0 = null;
+    knob.addEventListener("pointerdown", (e) => { x0 = e.clientX; knob.setPointerCapture(e.pointerId); onStart && onStart(); });
+    knob.addEventListener("pointermove", (e) => { if (x0 !== null) onMove(e.clientX - x0); });
+    knob.addEventListener("pointerup", () => { x0 = null; onEnd && onEnd(); });
+  }
+  const usable = (track, w = 40) => track.clientWidth - w;
+
+  // Detent
+  { const knob = $("det"), track = $("detTrack"); let pos = 0, start = 0, step = 0;
+    const place = (p, words) => {
+      const span = usable(track) / 10; const d = H.detent(p / span, 1, 0.22, step);
+      const clamped = Math.max(0, Math.min(10, d.value));
+      if (Math.round(clamped) !== step && Math.abs(clamped - Math.round(clamped)) < 1e-9) { step = Math.round(clamped); H.event("tick", null, words ? "Step " + step : null); }
+      pos = clamped * span; knob.style.left = pos + "px"; knob.setAttribute("aria-valuenow", step); $("detRead").textContent = "Step " + step;
+    };
+    draggable(knob, () => { start = pos; }, (dx) => place(start + dx), () => place(Math.round(pos / (usable(track) / 10)) * usable(track) / 10));
+    knob.addEventListener("keydown", (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault();
+      const s = Math.max(0, Math.min(10, step + d)); if (s === step) H.event("wall", knob, "At the end", d); else place(s * usable(track) / 10, true); });
+    place(0); }
+
+  // Weight
+  { const knob = $("wk"), track = $("wTrack"); let pos = 0, start = 0, w = 1;
+    document.querySelectorAll('input[name="w"]').forEach((r) => r.addEventListener("change", () => { w = +r.value; }));
+    const set = (p, hand) => { pos = Math.max(0, Math.min(usable(track), p)); knob.style.left = pos + "px"; knob.setAttribute("aria-valuenow", Math.round(100 * pos / usable(track)));
+      if (hand !== undefined) $("wRead").textContent = `Moved ${Math.round(pos - start)} px for ${Math.round(hand)} px of hand motion`; };
+    draggable(knob, () => { start = pos; }, (dx) => set(start + H.heavy(dx, w), dx));
+    knob.addEventListener("keydown", (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault();
+      start = pos; set(pos + H.heavy(24 * d, w), 24 * d); H.announce(`Weight ${w}: one key press moved the block ${Math.round(24 / w)} pixels`); });
+    set(0); }
+
+  // Wall
+  { const knob = $("wall"), track = $("wallTrack"); let pos = 0, start = 0, hit = false;
+    const set = (p) => { const max = usable(track), c = Math.max(0, Math.min(max, p));
+      if (c !== p && !hit) { hit = true; H.event("wall", knob, "Stopped at the wall", p > max ? 1 : -1); } if (c === p) hit = false;
+      pos = c; knob.style.left = pos + "px"; const v = Math.round(100 * pos / max); knob.setAttribute("aria-valuenow", v); $("wallRead").textContent = "Position " + v; };
+    draggable(knob, () => { start = pos; }, (dx) => set(start + dx));
+    knob.addEventListener("keydown", (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault(); hit = false; set(pos + d * usable(track) / 10); });
+    set(usable(track) / 2); }
+
+  // Cost: width grows, stiffness grows with the cost already paid
+  { const knob = $("cost"), track = $("costTrack"); let width = 1, startW = 1;
+    const set = (wv, words) => { const n = Math.max(1, Math.min(10, Math.round(wv)));
+      if (n !== width) { H.event("cost", null, words ? `Width ${n}, cost ${n}` : null); }
+      width = n; const px = 40 + (usable(track, 40) * (n - 1)) / 9; knob.style.width = px + "px"; knob.setAttribute("aria-valuenow", n); $("costRead").textContent = `Width ${n}, cost ${n}`; };
+    draggable(knob, () => { startW = width; }, (dx) => {
+      // each additional unit of width needs more hand motion than the last
+      let w = startW, budget = dx, need = 18 * w;
+      while (budget > need && w < 10) { budget -= need; w++; need = 18 * w; }
+      while (budget < -18 && w > 1) { budget += 18; w--; }
+      set(w);
+    });
+    knob.addEventListener("keydown", (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault(); set(width + d, true); });
+    set(1); }
+
+  $("commitBtn").addEventListener("click", (e) => { H.event("commit", e.currentTarget, "Locked in"); $("commitRead").textContent = "Locked"; e.currentTarget.disabled = true; });
+  $("failBtn").addEventListener("click", () => { const o = $("outcome"); o.className = "status bad"; o.textContent = "✗ Not yet: the beam tips left."; H.event("fail", o, "Not yet: the beam tips left."); });
+  $("okBtn").addEventListener("click", () => { const o = $("outcome"); o.className = "status ok"; o.textContent = "✓ Balanced."; H.event("success", o, "Balanced."); });
+})();
+</script>
+</body>
+</html>

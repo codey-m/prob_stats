@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adding and scaling: lecture segment</title>
+<style>
+ body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d2433; }
+ main { max-width: 900px; margin: 0 auto; padding: 1rem; }
+ video { width: 100%; background: #F3F4F8; border-radius: 8px; }
+ video::cue { font-size: 1.15rem; }
+ .label { border-left: 4px solid #750014; background: #F3F4F8; padding: .5rem .8rem; }
+ .note { color: #5b6475; font-size: .92rem; }
+</style></head>
+<body><main>
+<h1 style="font-size:1.3rem">Adding and scaling</h1>
+<p class="label"><b>Draft.</b> This segment has not yet had its mathematical review. Do not show it to learners.</p>
+<p class="label">AI narration of Prof. Tsitsiklis's lecture, condensed from his own words. It is not his recording, and the voice is not his.</p>
+<video controls preload="metadata" src="S6.mp4">
+  <track kind="captions" src="S6.vtt" srclang="en" label="English" default>
+</video>
+<p class="note">1:34. Condensed from the lecture "Variance" (1x, Lecture 6), which is in the course for anyone who wants the full version.</p>
+<details><summary>Transcript</summary><p>AI narration of Professor Tsitsiklis&#x27;s lecture, condensed. Not his recording.</p><p>We know that expectations have a linearity property. Is this the case for the variance as well? Not quite.</p><p>Let us first consider what happens to the variance if we add a constant to a random variable. So let Y be X plus some constant b.</p><p>Using linearity of expectations, the expected value of Y is the expected value of X plus b, which is mu plus b.</p><p>By definition the variance of Y is the expected value of the distance squared of Y from its mean. Y is equal to X plus b, whereas the mean is mu plus b, and this b cancels with that b.</p><p>And we are left with the expected value of X minus mu squared, which is just the variance of X. When we add a constant to a random variable, the variance remains unchanged.</p><p>Let us now see what happens if we multiply a random variable by a constant. By linearity, the expected value of aX is a times mu.</p><p>We calculate the variance once more using the definition: the expected value of aX minus a mu, squared. We take out a factor of a squared, and we are left with a squared times the variance of X.</p><p>Putting together these two facts, if we multiply a random variable by a, the variance gets multiplied by a squared. And if we add a constant, the variance doesn&#x27;t change.</p><p>As an example, the variance of 3 minus 4X is equal to minus 4 squared times the variance of X, which is 16 times the variance of X.</p><p>That was an AI narration, condensed from Professor Tsitsiklis&#x27;s lecture. It is not his recording.</p></details>
+</main></body></html>

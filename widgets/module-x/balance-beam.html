@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balance beam</title>
+<style>
+  :root { --ink: #1d2433; --accent: #152f52; --tile: #2f5d8a; --held: #b4441b; --ok: #1f6f5c; --bad: #a33a2a; --muted: #5b6475; --line: #c9cfdb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #fff; }
+  main { max-width: 900px; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.35rem; margin: 0 0 .3rem; }
+  .lead { margin: 0 0 .8rem; }
+  svg { width: 100%; height: auto; display: block; background: #f6f7fa; border-radius: 8px; touch-action: none; user-select: none; }
+  .tile { fill: var(--tile); stroke: #fff; stroke-width: 2; }
+  .tile.held { fill: var(--held); }
+  .slot { fill: transparent; }
+  .slot.focus { fill: rgba(227,162,26,.18); stroke: #e3a21a; stroke-width: 3; }
+  .controls { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: .7rem 0; }
+  button { font: inherit; padding: .35rem .9rem; border: 1px solid var(--accent); border-radius: 4px; background: #fff; color: var(--accent); cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid #e3a21a; outline-offset: 2px; }
+  .panel { border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; margin: .8rem 0; }
+  .panel h2 { font-size: 1.05rem; margin: 0 0 .3rem; }
+  .read { font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; margin: .3rem 0; }
+  th, td { padding: .15rem .45rem; border-bottom: 1px solid #e3e6ec; text-align: center; }
+  caption { text-align: left; font-weight: 600; }
+  .status { border: 2px solid var(--line); border-radius: 6px; padding: .35rem .6rem; margin-top: .4rem; }
+  .status.ok { border-color: var(--ok); } .status.bad { border-color: var(--bad); border-style: dashed; }
+  .note { color: var(--muted); font-size: .92rem; }
+  .tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin: .4rem 0; }
+  .tabs button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Balance beam</h1>
+  <p class="lead">Twenty tiles sit on a beam marked 0 to 10. Each tile is one twentieth of the probability. Pick up a tile and set it down somewhere else, slide the pivot, and push the beam to feel how heavy it is to swing.</p>
+
+  <div class="controls">
+    <label><input type="checkbox" id="vib"> Vibrate as well (Android Chrome only)</label>
+    <span class="note" id="vibStatus"></span>
+  </div>
+
+  <svg id="stage" viewBox="0 0 760 360" role="img" aria-labelledby="stageTitle stageDesc">
+    <title id="stageTitle">The beam, its tiles and the pivot</title>
+    <desc id="stageDesc"></desc>
+    <line x1="20" y1="300" x2="740" y2="300" stroke="#9aa3b2" stroke-width="2"/>
+    <polygon id="pivot" fill="var(--accent)" style="cursor: ew-resize"/>
+    <g id="beamGroup">
+      <rect id="beam" height="10" rx="3" fill="#7f93b3"/>
+      <g id="slots"></g>
+      <g id="tiles"></g>
+      <g id="labels"></g>
+    </g>
+    <rect id="heldTile" class="tile held" width="26" height="26" rx="4" visibility="hidden"/>
+  </svg>
+
+  <div class="controls">
+    <label for="pivotCtl">Pivot position</label>
+    <input id="pivotCtl" type="range" min="0" max="10" step="0.05" value="6" aria-describedby="pivotRead">
+    <span id="pivotRead" class="read"></span>
+    <button id="push">Push the right end down</button>
+  </div>
+  <p class="note" style="margin:.2rem 0">Keyboard: Tab to the beam, then Left and Right choose a position, Enter picks up the top tile or sets the held tile down. The pivot has its own slider. The pivot sits on a soft spring, so a small imbalance tilts the beam a little and a large one tips it until an end rests on the ground.</p>
+
+  <div class="panel">
+    <h2>What the beam shows</h2>
+    <p class="read" id="beamState" style="margin:.2rem 0"></p>
+    <p class="read" id="swingState" style="margin:.2rem 0">Push the beam to feel its swing.</p>
+    <table><caption>Tiles at each position</caption><thead id="countHead"></thead><tbody id="countBody"></tbody></table>
+  </div>
+
+  <div class="panel" id="challenges">
+    <h2>Challenges</h2>
+    <div class="tabs" role="group" aria-label="Choose a challenge">
+      <button data-ch="1" aria-pressed="true">1. Find the balance</button>
+      <button data-ch="2" aria-pressed="false">2. Heaviest swing</button>
+      <button data-ch="3" aria-pressed="false">3. A different twin</button>
+    </div>
+    <p id="chText"></p>
+    <div class="controls"><button id="reset">Start this challenge over</button><button class="primary" id="lock">Lock in</button></div>
+    <div id="chStatus" class="status" role="status">Nothing locked in yet.</div>
+    <p class="note">Your tiles as counts at positions 0 to 10, for pasting into a graded problem: <code id="countsOut"></code></p>
+  </div>
+</main>
+<script>
+// Pseudo-haptics kit for exploration problems (prototype, 2026-12-13).
+// One vocabulary for every widget: commit, tick, cost, wall, fail, success.
+// Every event has three twins: motion on screen (pseudo-haptic), an optional
+// vibration (Android Chrome after a tap; off by default), and a spoken status.
+(function (root) {
+  const reduce = () => root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PATTERNS = { commit: [28], tick: [6], cost: [4], wall: [18], fail: [40, 60, 40], success: [16, 40, 16, 40, 50] };
+  const state = { vibrate: false, tapped: false, live: null, lastTick: 0 };
+
+  root.addEventListener("pointerdown", () => { state.tapped = true; }, { capture: true });
+  root.addEventListener("keydown", () => { state.tapped = true; }, { capture: true });
+
+  const canVibrate = () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+
+  function pulse(kind) {
+    if (kind === "tick" || kind === "cost") {           // rate-limit fine textures
+      const now = performance.now();
+      if (now - state.lastTick < 35) return;
+      state.lastTick = now;
+    }
+    if (state.vibrate && state.tapped && canVibrate()) {
+      try { navigator.vibrate(PATTERNS[kind] || [10]); } catch (e) { /* blocked: the visual twin still runs */ }
+    }
+  }
+
+  function announce(text) {
+    if (!state.live) {
+      state.live = document.createElement("p");
+      state.live.setAttribute("role", "status");
+      state.live.setAttribute("aria-live", "polite");
+      state.live.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
+      document.body.appendChild(state.live);
+    }
+    state.live.textContent = "";
+    setTimeout(() => { state.live.textContent = text; }, 30);
+  }
+
+  // Motion twins. Each uses the Web Animations API and is skipped under reduced motion.
+  function animate(el, frames, ms) {
+    if (!el || reduce() || !el.animate) return;
+    el.animate(frames, { duration: ms, easing: "cubic-bezier(.2,.7,.3,1)" });
+  }
+  const motion = {
+    commit: (el) => animate(el, [{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(.98)" }, { transform: "scale(1)" }], 260),
+    wall: (el, dir = 1) => animate(el, [{ transform: "translateX(0)" }, { transform: `translateX(${-6 * dir}px)` }, { transform: `translateX(${2 * dir}px)` }, { transform: "translateX(0)" }], 220),
+    fail: (el) => animate(el, [0, -7, 6, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 360),
+    success: (el) => animate(el, [{ boxShadow: "0 0 0 0 rgba(31,111,92,.6)" }, { boxShadow: "0 0 0 10px rgba(31,111,92,0)" }], 600),
+  };
+
+  // Detent: pull a continuous value toward the nearest step inside a capture zone.
+  // Returns {value, step, crossed} so callers can tick when a new step is reached.
+  function detent(raw, step, capture = 0.22, prevStep = null) {
+    const k = Math.round(raw / step);
+    const off = raw / step - k;
+    const value = Math.abs(off) < capture ? k * step : raw - Math.sign(off) * capture * step;
+    return { value, step: k, crossed: prevStep !== null && k !== prevStep };
+  }
+
+  // Heavy drag: the object follows the pointer with gain = 1 / weight, so a heavier
+  // object moves less for the same hand motion (control/display ratio).
+  function heavy(delta, weight) { return delta / Math.max(1, weight); }
+
+  function vibrationStatus() {
+    if (!canVibrate()) return "This browser has no vibration support; the motion and spoken twins carry every event.";
+    return state.vibrate ? "Vibration is on. It works only after a tap, and only where the browser allows it." : "Vibration is off.";
+  }
+
+  root.Haptics = {
+    PATTERNS, pulse, announce, motion, detent, heavy, canVibrate, vibrationStatus, reduce,
+    setVibrate(on) { state.vibrate = !!on; },
+    // One call per vocabulary event: motion + vibration (+ optional words).
+    event(kind, el, words, dir) {
+      if (motion[kind]) motion[kind](el, dir);
+      pulse(kind);
+      if (words) announce(words);
+    },
+  };
+})(window);
+
+</script>
+<script>
+(() => {
+  const H = window.Haptics, $ = (id) => document.getElementById(id);
+  const N_POS = 11, PX0 = 80, PXU = 60, BEAM_Y = 250, TILE = 26;
+  const px = (x) => PX0 + PXU * x;
+
+  // Issued shapes for the prototype (one kit). A course version issues these per learner.
+  const SHAPES = {
+    1: [0, 2, 5, 6, 4, 0, 0, 3, 0, 0, 0],          // mean 3.35
+    2: [0, 2, 5, 6, 4, 0, 0, 3, 0, 0, 0],          // keep mean 3.35, maximize spread
+    3: [0, 1, 0, 6, 5, 0, 1, 5, 0, 0, 2],          // twin target: mean 5, variance 29/5, lopsided so its mirror differs
+  };
+  const CH = {
+    1: "Slide the pivot until the beam rests level, then lock in. The position where it balances is the mean of the tiles.",
+    2: "Keep the balance point exactly where it is now. Move tiles so the beam is as heavy to swing as you can make it, then lock in.",
+    3: "The beam shows a target shape that balances at 5. Build a different arrangement of all twenty tiles that balances at 5 and swings exactly as heavily as the target, then lock in.",
+  };
+
+  let counts = SHAPES[1].slice(), held = null, focus = 0, ch = 1, locked = false;
+  let pivotQ = 120;                                  // pivot in twentieths of a unit (0..200); starts off balance
+  let theta = 0, omega = 0, dragBeam = null, peakTrack = null, lastT = null, heldX = 0, heldK = null;
+  const target3 = SHAPES[3].slice();
+
+  // ---- physics (all from the counts on the beam) ----
+  const total = () => counts.reduce((a, b) => a + b, 0);
+  const sumX = () => counts.reduce((a, c, i) => a + c * i, 0);
+  const pivot = () => pivotQ / 20;
+  const torque = () => sumX() - total() * pivot();             // sum of c_i (x_i - f)
+  const inertia = (cs = counts, f = pivot()) => cs.reduce((a, c, i) => a + c * (i - f) ** 2, 0) + 2; // +2 for the bare beam
+  // The beam stops when an end meets the ground, so each side's stop depends on its arm length.
+  const stopFor = (dir) => { const arm = dir > 0 ? px(10.4) - px(pivot()) : px(pivot()) - px(-0.4); return Math.atan2(300 - BEAM_Y - 5, Math.max(arm, 1)) * 180 / Math.PI; };
+  const clampAngle = (a) => Math.max(-stopFor(-1), Math.min(stopFor(1), a));
+  const restAngle = () => clampAngle(1.5 * torque());
+  const massFactor = () => Math.max(0.04, inertia() / 50);
+  const wn = () => Math.sqrt(55 / massFactor());
+  const ZETA = 0.15, PUSH = 84;
+  const variance = (cs) => { const n = cs.reduce((a, b) => a + b, 0), m = cs.reduce((a, c, i) => a + c * i, 0) / n; return cs.reduce((a, c, i) => a + c * (i - m) ** 2, 0) / n; };
+
+  // Peak of the swing after a fixed push, by the same integrator the animation uses.
+  function simulatePeak() {
+    let th = restAngle(), om = PUSH / massFactor(), peak = 0, hitStop = false;
+    const r = restAngle(), w = wn(), dt = 1 / 600;
+    for (let i = 0; i < 6000; i++) {
+      const a = w * w * (r - th) - 2 * ZETA * w * om;
+      om += a * dt; th += om * dt;
+      if (th !== clampAngle(th)) { th = clampAngle(th); hitStop = true; break; }
+      peak = Math.max(peak, Math.abs(th - r));
+      if (i > 5 && om <= 0) break;
+    }
+    return { peak: hitStop ? Math.abs(th - r) : peak, hitStop };
+  }
+
+  // ---- drawing ----
+  const svg = $("stage");
+  function toSvg(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+  function toBeam(pt) {                                   // undo the beam's rotation about the pivot
+    const a = -theta * Math.PI / 180, cx = px(pivot()), cy = BEAM_Y;
+    const dx = pt.x - cx, dy = pt.y - cy;
+    return { x: cx + dx * Math.cos(a) - dy * Math.sin(a), y: cy + dx * Math.sin(a) + dy * Math.cos(a) };
+  }
+  function drawStatic() {
+    const beam = $("beam");
+    beam.setAttribute("x", px(-0.4)); beam.setAttribute("width", px(10.4) - px(-0.4)); beam.setAttribute("y", BEAM_Y - 5);
+    $("labels").innerHTML = Array.from({ length: N_POS }, (_, i) => `<text x="${px(i)}" y="${BEAM_Y + 24}" text-anchor="middle" font-size="14" fill="#5b6475">${i}</text>`).join("");
+    $("countHead").innerHTML = "<tr><th scope='row'>Position</th>" + Array.from({ length: N_POS }, (_, i) => `<th scope='col'>${i}</th>`).join("") + "</tr>";
+  }
+  function draw() {
+    $("beamGroup").setAttribute("transform", `rotate(${theta.toFixed(3)} ${px(pivot())} ${BEAM_Y})`);
+    const cx = px(pivot());
+    $("pivot").setAttribute("points", `${cx},${BEAM_Y + 6} ${cx - 16},300 ${cx + 16},300`);
+    let t = "", s = "";
+    for (let i = 0; i < N_POS; i++) {
+      for (let j = 0; j < counts[i]; j++) t += `<rect class="tile" x="${px(i) - TILE / 2}" y="${BEAM_Y - 6 - (j + 1) * (TILE + 1)}" width="${TILE}" height="${TILE}" rx="4"/>`;
+      s += `<rect class="slot${focus === i && document.activeElement === svg ? " focus" : ""}" x="${px(i) - 24}" y="${BEAM_Y - 6 - 21 * (TILE + 1)}" width="48" height="${21 * (TILE + 1)}"/>`;
+    }
+    $("tiles").innerHTML = t; $("slots").innerHTML = s;
+    const ht = $("heldTile");
+    if (held !== null) { ht.setAttribute("visibility", "visible"); ht.setAttribute("x", heldX - TILE / 2); ht.setAttribute("y", 40); }
+    else ht.setAttribute("visibility", "hidden");
+  }
+  function describeBeam() {
+    const tq = torque(), r = restAngle();
+    const tilt = tq === 0 ? "rests level" : `tips ${tq > 0 ? "right" : "left"}${Math.abs(r) >= stopFor(Math.sign(r)) - 1e-9 ? " onto the ground" : ` by ${Math.abs(r).toFixed(1)} degrees`}`;
+    return `With the pivot at ${pivot().toFixed(2)}, the beam ${tilt}.` + (held !== null ? " You are holding one tile." : "");
+  }
+  function updateText() {
+    $("beamState").textContent = describeBeam();
+    $("countBody").innerHTML = "<tr><th scope='row'>Tiles</th>" + counts.map((c) => `<td>${c}</td>`).join("") + "</tr>";
+    $("countsOut").textContent = counts.join(" ");
+    $("pivotRead").textContent = pivot().toFixed(2);
+    $("pivotCtl").value = String(pivot());
+    $("stageDesc").textContent = describeBeam() + " Tiles by position: " + counts.map((c, i) => `${i}: ${c}`).join(", ") + ".";
+  }
+
+  // ---- animation loop (dt clamped; one clock) ----
+  function frame(now) {
+    if (lastT === null) lastT = now;
+    const dt = Math.min(1 / 30, Math.max(0, (now - lastT) / 1000)); lastT = now;
+    const r = restAngle();
+    if (dragBeam) {
+      theta = dragBeam.angle; omega = 0;
+    } else if (H.reduce()) {
+      theta = r; omega = 0;
+    } else {
+      const w = wn();
+      for (let k = 0; k < 10; k++) {
+        const h = dt / 10, a = w * w * (r - theta) - 2 * ZETA * w * omega;
+        omega += a * h; theta += omega * h;
+        if (theta !== clampAngle(theta)) {
+          theta = clampAngle(theta);
+          if (Math.abs(omega) > 15) H.event("wall", null);
+          omega = -0.35 * omega;
+        }
+      }
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  // One gate for every input path: challenge 1 moves only the pivot, challenges 2 and 3 only tiles.
+  const canMove = (kind) => !locked && (kind === "pivot" ? ch === 1 : ch !== 1);
+  const FROZEN = { tile: "In this challenge the tiles stay where they are; move the pivot.", pivot: "In this challenge the pivot stays where it is; move tiles." };
+  function refuse(kind) { H.event("fail", svg, FROZEN[kind]); }
+
+  // ---- tiles: pick up, carry with detents, set down ----
+  function pickUp(i) {
+    if (!canMove("tile")) { refuse("tile"); return false; }
+    if (held !== null || counts[i] === 0) return false;
+    counts[i]--; held = i; heldK = i; heldX = px(i);
+    H.event("commit", null, `Picked up a tile from ${i}.`);
+    updateText(); return true;
+  }
+  function setDown(i) {
+    if (held === null) return;
+    counts[i]++; held = null; heldK = null;
+    H.event("commit", null, `Set the tile down at ${i}. ${describeBeam()}`);
+    updateText();
+  }
+  function carryTo(xSvg) {
+    const raw = (xSvg - PX0) / PXU;
+    const clamped = Math.max(0, Math.min(10, raw));
+    if (clamped !== raw && (heldK === 0 || heldK === 10)) H.event("wall", svg, null, raw > 10 ? 1 : -1);
+    const d = H.detent(clamped, 1, 0.3, heldK);
+    const k = Math.round(Math.max(0, Math.min(10, d.value)));
+    if (k !== heldK && Math.abs(d.value - k) < 1e-9) { heldK = k; H.pulse("tick"); }
+    heldX = px(Math.max(0, Math.min(10, d.value)));
+  }
+
+  let pointerMode = null, pivotStart = null;
+  svg.addEventListener("pointerdown", (e) => {
+    const p = toSvg(e), b = toBeam(p);
+    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers in the self-test */ }
+    if (Math.abs(p.x - px(pivot())) < 22 && p.y > BEAM_Y + 4) {
+      if (!canMove("pivot")) { refuse("pivot"); return; }
+      pointerMode = "pivot"; pivotStart = { x: p.x, q: pivotQ }; return;
+    }
+    const i = Math.round((b.x - PX0) / PXU);
+    if (i >= 0 && i < N_POS && Math.abs(b.x - px(i)) < 24 && b.y < BEAM_Y && b.y > BEAM_Y - 6 - (counts[i] + 0.5) * (TILE + 1) && counts[i] > 0) {
+      if (pickUp(i)) { pointerMode = "tile"; carryTo(p.x); }
+      return;
+    }
+    if (Math.abs(b.y - BEAM_Y) < 30 && b.x > px(-0.4) && b.x < px(10.4)) {
+      pointerMode = "beam"; dragBeam = { y0: p.y, x: p.x, base: theta, angle: theta };
+    }
+  });
+  svg.addEventListener("pointermove", (e) => {
+    const p = toSvg(e);
+    if (pointerMode === "tile") carryTo(p.x);
+    else if (pointerMode === "pivot") {
+      const q = Math.max(0, Math.min(200, Math.round(pivotStart.q + (p.x - pivotStart.x) / PXU * 20)));
+      if (q !== pivotQ) { pivotQ = q; H.pulse("cost"); updateText(); }
+    } else if (pointerMode === "beam") {
+      // pushing an end: the beam follows the hand with gain 1 / weight (heavier swings less)
+      const lever = (dragBeam.x - px(pivot())) / PXU || 0.01;
+      const handDeg = Math.atan2(p.y - dragBeam.y0, Math.abs(lever) * PXU) * 180 / Math.PI * Math.sign(lever);
+      const ang = dragBeam.base + H.heavy(handDeg, 1 + inertia() / 40);
+      dragBeam.angle = clampAngle(ang);
+      if (ang !== dragBeam.angle) H.pulse("wall");
+    }
+  });
+  function endPointer() {
+    if (pointerMode === "tile") setDown(heldK);
+    if (pointerMode === "pivot") H.announce(describeBeam());
+    if (pointerMode === "beam") { dragBeam = null; }
+    pointerMode = null;
+  }
+  svg.addEventListener("pointerup", endPointer);
+  svg.addEventListener("pointercancel", endPointer);
+
+  // keyboard on the beam
+  svg.tabIndex = 0;
+  svg.addEventListener("focus", () => { H.announce(`Position ${focus}, ${counts[focus]} tiles.`); });
+  svg.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      const nf = focus + (e.key === "ArrowRight" ? 1 : -1);
+      if (nf < 0 || nf > 10) { H.event("wall", svg, "End of the beam.", nf > 10 ? 1 : -1); return; }
+      focus = nf; if (held !== null) { heldK = focus; heldX = px(focus); }
+      H.pulse("tick"); H.announce(`Position ${focus}, ${counts[focus]} tiles${held !== null ? ", holding one" : ""}.`);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (held === null) { if (canMove("tile") && !pickUp(focus)) H.event("fail", svg, `No tile to pick up at ${focus}.`); else if (!canMove("tile")) refuse("tile"); }
+      else setDown(focus);
+    }
+  });
+
+  $("pivotCtl").addEventListener("input", (e) => { if (!canMove("pivot")) { e.target.value = String(pivot()); refuse("pivot"); return; } pivotQ = Math.round(parseFloat(e.target.value) * 20); H.pulse("cost"); updateText(); });
+  $("pivotCtl").addEventListener("change", () => H.announce(describeBeam()));
+  $("push").addEventListener("click", () => {
+    const res = simulatePeak();
+    $("swingState").textContent = res.hitStop ? "The push swung the beam until an end hit the ground." : `The push swung the beam ${res.peak.toFixed(1)} degrees before it came back.`;
+    H.announce($("swingState").textContent);
+    if (!H.reduce()) omega += PUSH / massFactor();
+    H.pulse("commit");
+  });
+
+  // ---- challenges (preview checks; a course version grades the pasted counts) ----
+  function loadChallenge(n) {
+    ch = n; locked = false; held = null;
+    counts = (n === 3 ? target3 : SHAPES[n]).slice();
+    pivotQ = n === 1 ? 120 : n === 2 ? Math.round(sumX() / total() * 20) : 100;
+    $("chText").textContent = CH[n];
+    document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.ch === n)));
+    $("chStatus").className = "status"; $("chStatus").textContent = "Nothing locked in yet.";
+    $("lock").disabled = false; $("pivotCtl").disabled = n !== 1;
+    $("swingState").textContent = "Push the beam to feel its swing.";
+    theta = restAngle(); omega = 0;
+    updateText();
+  }
+  document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => loadChallenge(+b.dataset.ch)));
+  $("reset").addEventListener("click", () => loadChallenge(ch));
+
+  // Best possible spread for challenge 2: brute force over every arrangement of 20 tiles
+  // on 0..10 with the same total (dynamic programming over tiles, position sum, max sum of squares).
+  function maxSpread(n, s) {
+    let best = new Map([[0, 0]]);
+    for (let t = 0; t < n; t++) {
+      const next = new Map();
+      for (const [sum, sq] of best) for (let x = 0; x <= 10; x++) {
+        const k = sum + x, v = sq + x * x;
+        if (!next.has(k) || next.get(k) < v) next.set(k, v);
+      }
+      best = next;
+    }
+    const m = s / n; return best.get(s) / n - m * m;
+  }
+
+  function verdict(ok, words) {
+    const el = $("chStatus");
+    el.className = "status " + (ok ? "ok" : "bad");
+    el.textContent = (ok ? "✓ " : "✗ ") + words;
+    H.event(ok ? "success" : "fail", el, words);
+  }
+  $("lock").addEventListener("click", (e) => {
+    if (held !== null) { verdict(false, "Set the tile you are holding down first."); return; }
+    H.event("commit", e.currentTarget);
+    if (ch === 1) {
+      const ok = torque() === 0;
+      verdict(ok, ok ? `Balanced at ${pivot().toFixed(2)}.` : `Not yet: ${describeBeam()}`);
+    } else if (ch === 2) {
+      const keepMean = sumX() * 20 === total() * pivotQ;
+      if (!keepMean) { verdict(false, "Not yet: the balance point has moved. " + describeBeam()); return; }
+      const best = maxSpread(20, SHAPES[2].reduce((a, c, i) => a + c * i, 0));
+      const share = variance(counts) / best;
+      verdict(share > 1 - 1e-9, share > 1 - 1e-9 ? "The largest variance possible with this balance point." : `Balanced, and the variance is ${Math.round(100 * share)} percent of the largest possible with this balance point.`);
+    } else {
+      const sameMean = sumX() === 5 * total();
+      const sameSpread = sameMean && Math.abs(inertia(counts, 5) - inertia(target3, 5)) < 1e-9;
+      const different = counts.some((c, i) => c !== target3[i]);
+      if (!different) verdict(false, "Not yet: this is the target shape itself.");
+      else if (!sameMean) verdict(false, "Not yet: this arrangement does not balance at 5.");
+      else if (!sameSpread) verdict(false, `Balanced at 5, but it swings ${inertia(counts, 5) > inertia(target3, 5) ? "more" : "less"} heavily than the target.`);
+      else verdict(true, "A different shape with the same balance point and the same swing.");
+    }
+  });
+
+  $("vib").addEventListener("change", (e) => { H.setVibrate(e.target.checked); $("vibStatus").textContent = H.vibrationStatus(); });
+  $("vibStatus").textContent = H.vibrationStatus();
+
+  drawStatic(); loadChallenge(1); requestAnimationFrame(frame);
+
+  // ?selftest drives the real controls and writes a report into the page (for headless checks)
+  if (location.search.includes("selftest")) {
+    const log = [], B = window.__beam || null;
+    const lockSay = () => { $("lock").click(); return $("chStatus").textContent; };
+    loadChallenge(1);
+    log.push("ch1 start: " + describeBeam());
+    $("pivotCtl").value = "3.3"; $("pivotCtl").dispatchEvent(new Event("input"));
+    log.push("ch1 pivot 3.30: " + lockSay());
+    loadChallenge(1); $("pivotCtl").value = "3.35"; $("pivotCtl").dispatchEvent(new Event("input"));
+    log.push("ch1 pivot 3.35: " + lockSay());
+    // frozen degrees of freedom, through each input path
+    const before1 = counts.join(" ");
+    pickUp(7); svg.focus(); focus = 7; svg.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    log.push("ch1 tile move refused: " + (counts.join(" ") === before1 && held === null));
+    const client = (x, y) => { const pt = svg.createSVGPoint(); pt.x = x; pt.y = y; return pt.matrixTransform(svg.getScreenCTM()); };
+    const drag = (x0, x1, y) => { const a = client(x0, y), b = client(x1, y);
+      svg.dispatchEvent(new PointerEvent("pointerdown", { clientX: a.x, clientY: a.y, pointerId: 7, bubbles: true }));
+      svg.dispatchEvent(new PointerEvent("pointermove", { clientX: b.x, clientY: b.y, pointerId: 7, bubbles: true }));
+      svg.dispatchEvent(new PointerEvent("pointerup", { clientX: b.x, clientY: b.y, pointerId: 7, bubbles: true })); };
+    loadChallenge(1); drag(px(pivot()), px(pivot()) - 60, 290);
+    log.push("ch1 pointer drags pivot: " + (pivotQ !== 120));
+    for (const n of [2, 3]) {
+      loadChallenge(n); const q0 = pivotQ;
+      drag(px(pivot()), px(pivot()) + 90, 290);
+      $("pivotCtl").disabled = false; $("pivotCtl").value = "1"; $("pivotCtl").dispatchEvent(new Event("input"));
+      log.push(`ch${n} pivot frozen (pointer and slider): ` + (pivotQ === q0));
+    }
+    // ch2 through the keyboard path: move tiles to 13 at 0, 1 at 7, 6 at 10
+    loadChallenge(2);
+    const press = (k) => svg.dispatchEvent(new KeyboardEvent("keydown", { key: k }));
+    const goto = (i) => { while (focus < i) press("ArrowRight"); while (focus > i) press("ArrowLeft"); };
+    const move = (from, to) => { goto(from); press("Enter"); goto(to); press("Enter"); };
+    const want = [13, 0, 0, 0, 0, 0, 0, 1, 0, 0, 6];
+    let guard = 0;
+    while (counts.some((c, i) => c !== want[i]) && guard++ < 60) {
+      const from = counts.findIndex((c, i) => c > want[i]), to = counts.findIndex((c, i) => c < want[i]);
+      move(from, to);
+    }
+    log.push("ch2 counts " + counts.join(" ") + ": " + lockSay());
+    loadChallenge(2); move(2, 1); move(2, 3);
+    log.push("ch2 partial " + counts.join(" ") + ": " + lockSay());
+    loadChallenge(2); move(1, 2);
+    log.push("ch2 moved mean: " + lockSay());
+    loadChallenge(3);
+    log.push("ch3 target itself: " + lockSay());
+    loadChallenge(3); counts = target3.slice().reverse(); updateText();
+    log.push("ch3 mirror " + counts.join(" ") + ": " + lockSay());
+    loadChallenge(3); counts = [0, 1, 0, 7, 4, 0, 0, 6, 0, 0, 2]; updateText();
+    log.push("ch3 same balance, different swing: " + lockSay());
+    // swing gets smaller as the spread grows (at balance)
+    const peaks = [[0,0,0,0,0,20,0,0,0,0,0],[0,0,0,0,10,0,10,0,0,0,0],[0,0,0,10,0,0,0,10,0,0,0],[10,0,0,0,0,0,0,0,0,0,10]].map((c) => { counts = c; pivotQ = 100; const r = simulatePeak(); return r.hitStop ? "stop" : r.peak.toFixed(2); });
+    log.push("push peaks for spread 0, 1, 2, 5 around 5: " + peaks.join(", "));
+    loadChallenge(1);
+    document.body.insertAdjacentHTML("beforeend", '<pre id="selftest">' + log.join("\n") + "</pre>");
+  }
+  window.__beam = { get counts() { return counts; }, set counts(v) { counts = v; updateText(); }, get pivotQ() { return pivotQ; }, set pivotQ(v) { pivotQ = v; updateText(); },
+    torque, inertia, variance, maxSpread, simulatePeak, loadChallenge, pickUp, setDown, lock: () => $("lock").click(), status: () => $("chStatus").textContent, push: () => $("push").click() };
+})();
+</script>
+</body>
+</html>

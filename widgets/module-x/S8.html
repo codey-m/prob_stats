@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bernoulli and uniform: lecture segment</title>
+<style>
+ body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d2433; }
+ main { max-width: 900px; margin: 0 auto; padding: 1rem; }
+ video { width: 100%; background: #F3F4F8; border-radius: 8px; }
+ video::cue { font-size: 1.15rem; }
+ .label { border-left: 4px solid #750014; background: #F3F4F8; padding: .5rem .8rem; }
+ .note { color: #5b6475; font-size: .92rem; }
+</style></head>
+<body><main>
+<h1 style="font-size:1.3rem">Bernoulli and uniform</h1>
+<p class="label"><b>Draft.</b> This segment has not yet had its mathematical review. Do not show it to learners.</p>
+<p class="label">AI narration of Prof. Tsitsiklis's lecture, condensed from his own words. It is not his recording, and the voice is not his.</p>
+<video controls preload="metadata" src="S8.mp4">
+  <track kind="captions" src="S8.vtt" srclang="en" label="English" default>
+</video>
+<p class="note">2:53. Condensed from the lecture "Variance of the Bernoulli and the uniform" (1x, Lecture 6), which is in the course for anyone who wants the full version.</p>
+<details><summary>Transcript</summary><p>AI narration of Professor Tsitsiklis&#x27;s lecture, condensed. Not his recording.</p><p>Let us go through the calculation of the variances of some familiar random variables, starting with the simplest one that we know, which is the Bernoulli random variable.</p><p>So let X take values 0 or 1, and it takes a value of 1 with probability p. We have already calculated the expected value of X, and we know that it is equal to p.</p><p>We use the formula that we provided a little earlier, with the following observation. The random variable X squared and the random variable X, they are one and the same. When X is 0, X squared is also 0. When X is 1, X squared is also 1.</p><p>So what we have here is just the expected value of X, minus the expected value of X, to the second power. And this is p minus p squared, which is p times 1 minus p.</p><p>Now the form of the variance of the Bernoulli random variable has an interesting dependence on p. p times 1 minus p is a parabola that is 0 when p is either 0 or 1, and the peak of this parabola occurs when p is equal to 1/2, in which case the variance is 1/4.</p><p>In some sense, the variance is a measure of the amount of uncertainty in a random variable, a measure of the amount of randomness. The variance of a coin flip is biggest if that coin is fair.</p><p>In the extreme cases where p equals 0 or p equals 1, we do not have any randomness. And the variance, correspondingly, is equal to 0.</p><p>Let us now calculate the variance of a uniform random variable, starting with a simple case where the range starts at 0 and extends up to some n. So there is a total of n plus 1 possible values, each one of them having the same probability, 1 over n plus 1.</p><p>We use the alternative formula. With probability 1 over n plus 1, X squared takes the value 0 squared, 1 squared, 2 squared, and so on, all of the way up to n squared. The expected value of the uniform is the midpoint of the distribution by symmetry, so it&#x27;s n over 2, and we take the square of that.</p><p>The sum of the squares turns out to be equal to 1 over 6 n, n plus 1 times 2n plus 1. This formula can be proved by induction, but we will just take it for granted.</p><p>After a little bit of simple algebra, we obtain a final answer, which is of the form 1 over 12 n times n plus 2.</p><p>How about a more general uniform random variable whose range is from a to b? If n is equal to b minus a, both PMFs have exactly the same shape. The only difference is that the second is shifted away from 0, and it starts at a instead of starting at 0.</p><p>But we know that adding a constant does not change the variance. So doing this substitution in the formula, we obtain 1 over 12, b minus a, times b minus a plus 2.</p><p>That was an AI narration, condensed from Professor Tsitsiklis&#x27;s lecture. It is not his recording.</p></details>
+</main></body></html>

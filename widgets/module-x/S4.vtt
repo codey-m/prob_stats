@@ -1,0 +1,98 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:05.070
+AI narration of Professor Tsitsiklis's lecture, condensed. Not his recording.
+
+2
+00:00:05.420 --> 00:00:11.727
+We have introduced the concept of expected value or mean, which tells us the average value of a random variable.
+
+3
+00:00:12.077 --> 00:00:18.847
+We will now introduce another quantity, the variance, which quantifies the spread of the distribution of a random variable.
+
+4
+00:00:19.197 --> 00:00:29.565
+Consider two random variables that have the same mean, which we denote by mu, but the second distribution is more spread out: its typical outcomes tend to have a larger distance from the mean.
+
+5
+00:00:29.915 --> 00:00:37.342
+X minus mu is the distance from the mean: how far away the outcome of the random variable happens to be from the mean of that random variable.
+
+6
+00:00:37.692 --> 00:00:42.391
+Of course, the distance from the mean is a random quantity. It is a random variable.
+
+7
+00:00:42.741 --> 00:00:48.176
+What can we say about the distance from the mean? Let us calculate its average or expected value.
+
+8
+00:00:48.526 --> 00:00:56.541
+Using the linearity of expectations, the expected value of X minus mu is equal to the expected value of X minus the constant mu.
+
+9
+00:00:56.891 --> 00:01:01.574
+But the expected value is by definition equal to mu. And so we obtain zero.
+
+10
+00:01:01.924 --> 00:01:07.581
+So we see that the average value of the distance from the mean is always zero. And so it is uninformative.
+
+11
+00:01:07.931 --> 00:01:13.414
+What we really want is the average absolute value of the distance from the mean, or something with this flavor.
+
+12
+00:01:13.764 --> 00:01:22.533
+Mathematically, it turns out that the average of the squared distance from the mean is a better behaved mathematical object. And this is the quantity that we will consider.
+
+13
+00:01:22.883 --> 00:01:29.254
+It has a name. It is called the variance. And it is defined as the expected value of the squared distance from the mean.
+
+14
+00:01:29.604 --> 00:01:34.864
+The variance is always non-negative, because it is the expected value of non-negative quantities.
+
+15
+00:01:35.214 --> 00:01:44.266
+How exactly do we compute the variance? The squared distance from the mean is really a function of the random variable X, so we can use the expected value rule.
+
+16
+00:01:44.616 --> 00:01:57.355
+What we have to do is to go over all numerical values of the random variable X. For each one, calculate its squared distance from the mean and weigh that quantity according to the corresponding probability of that particular numerical value.
+
+17
+00:01:57.705 --> 00:02:06.483
+The variance is a bit hard to interpret, because it is in the wrong units. If capital X corresponds to meters, then the variance has units of meters squared.
+
+18
+00:02:06.833 --> 00:02:16.779
+A more intuitive quantity is the square root of the variance, which is called the standard deviation. It has the same units as the random variable and captures the width of the distribution.
+
+19
+00:02:17.129 --> 00:02:22.738
+Finally, let me mention an alternative way of computing variances, which is often a bit quicker.
+
+20
+00:02:23.088 --> 00:02:28.129
+We have by definition that the variance of X is the expected value of X minus mu squared.
+
+21
+00:02:28.479 --> 00:02:32.597
+Expanding this square gives X squared minus 2 mu X plus mu squared.
+
+22
+00:02:32.947 --> 00:02:42.843
+Using linearity of expectations, this is broken down into the expected value of X squared, minus 2 mu times the expected value of X, plus mu squared.
+
+23
+00:02:43.193 --> 00:02:52.567
+But remember that mu is just the same as the expected value of X. So what is left is the expected value of X squared, minus the expected value of X, squared.
+
+24
+00:02:52.917 --> 00:02:58.638
+That was an AI narration, condensed from Professor Tsitsiklis's lecture. It is not his recording.
+
