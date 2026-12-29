@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What gets recomputed?</title>
+<!--
+  Wired 2026-12-29 (WP-22, D-128): next-run Lab 4 ("Worth the Extra Terms?"), on the lab's "2. The notebook" page, for
+  Part 8's TODO 8c (the paired bootstrap of per-crab differences in held-out squared error). Source of truth: this file
+  in 6.3710.4x/static/ of the psda-next-run worktree; moves, README and the compact text version are in
+  prototypes/what-gets-recomputed/. Rebuilt from the 2T2026 PCA version (archived there) after the December 9 recut cut
+  the PC1 bootstrap.
+
+  Independent example: twelve made-up bus trips, each with a held-out squared error, in min^2, under two models fitted
+  once on fixed folds. One resample asks what is computed again (only the mean of the drawn trips' differences; the
+  errors, the fits and the folds stay fixed, as in TODO 8c). Many resamples compare keeping each trip's two errors
+  together with resampling each model's errors separately. The changed example is a model whose errors do not follow the
+  same trips, so pairing has little shared difficulty to cancel.
+
+  Kept out on purpose: fold reassignment, new sites and the number of resamples (Checkpoint 4 grades that reasoning);
+  the declared threshold and verdict (TODO 8d, Checkpoint 3). No crab data and no report value: key screen against
+  R4 to R7, Checkpoint 3's numbers and the notebook's placeholder cells, and Problem Set 1's paired bootstrap values.
+  Every number is computed here. Load-time self-check (data-checks="ok"): a paired resample's mean equals the mean of
+  the drawn differences and the difference of the drawn means; the tracked errors correlate above 0.9 and the changed
+  model's below 0.1 in size; pairing narrows the interval by more than a factor of 3 for the tracked model and by less
+  than 1.3 for the changed one.
+-->
+<style>
+  *{box-sizing:border-box}
+  :root{--ink:#182632;--mute:#3d4f5c;--line:#c5d0d6;--a:#6d3fc7;--b:#b35900;--focus:#1d5fb4;--red:#A31F34}
+  body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+  main{max-width:56rem;margin:0 auto;padding:clamp(.8rem,3vw,1.4rem)}
+  h1{font-size:clamp(1.3rem,3vw,1.7rem);line-height:1.2;margin:0 0 .4rem}
+  h2{font-size:1.08rem;margin:1.1rem 0 .35rem}
+  p{margin:.4rem 0;max-width:70ch}
+  .tw{overflow-x:auto;max-width:100%}
+  table{border-collapse:collapse;margin:.5rem 0;font-size:.95rem}
+  th,td{border:1px solid var(--line);padding:.3rem .6rem;text-align:right}
+  th[scope=row]{text-align:left}
+  caption{text-align:left;font-weight:600;padding-bottom:.2rem}
+  tr.drawn-0 td,tr.drawn-0 th{color:#6b7780;background:#f6f7f8}
+  button{font:inherit;min-height:44px;padding:.35rem .9rem;border-radius:.45rem;border:1px solid var(--red);background:#fff;color:var(--red);cursor:pointer}
+  button.primary{background:var(--red);color:#fff}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  fieldset{border:1px solid var(--line);border-radius:.6rem;padding:.5rem .8rem;margin:.6rem 0}
+  legend{font-weight:600;padding:0 .3rem}
+  .opts{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem}
+  .opts label{display:inline-flex;align-items:center;gap:.4rem;min-height:44px}
+  .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.4rem 0}
+  svg{width:100%;height:auto;display:block}
+  .card{border:1px solid var(--line);border-radius:.6rem;padding:.5rem .8rem;margin:.5rem 0}
+  textarea{font:inherit;width:100%;max-width:40rem;min-height:4.5rem;padding:.4rem;border:1px solid var(--line);border-radius:.4rem}
+  .note{color:var(--mute);font-size:.92rem}
+  .sr{position:absolute;left:-9999px}
+  [hidden]{display:none!important}
+  b.num{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+  <h1>What gets recomputed?</h1>
+  <p>A transit agency compares two models that predict how long a bus trip takes. Each of twelve trips was predicted
+    by both models, each fitted without that trip, and the table shows the squared prediction errors in min². These are
+    made-up numbers. The difference is model A's error minus model B's, so a positive value means B predicted that trip
+    better.</p>
+
+  <div class="tw"><table id="data"><caption>Held-out squared errors, in min²</caption><thead><tr><th scope="col">Trip</th><th scope="col">Model A</th><th scope="col">Model B</th><th scope="col">Difference</th><th scope="col" id="count-h" hidden>Times drawn</th></tr></thead><tbody id="data-body"></tbody></table></div>
+  <p id="full"></p>
+
+  <h2>One resample</h2>
+  <p>A bootstrap resample draws twelve trips with replacement.</p>
+  <div class="row"><button id="draw" class="primary">Draw a resample</button><span id="draw-n" class="note"></span></div>
+  <p id="rows">No resample yet.</p>
+
+  <fieldset id="p1" hidden>
+    <legend>Predict: to get this resample's mean difference, what do you compute again?</legend>
+    <div class="opts">
+      <label for="p1-mean"><input type="radio" name="p1" id="p1-mean" value="mean"> only the mean of the drawn trips' differences</label>
+      <label for="p1-refit"><input type="radio" name="p1" id="p1-refit" value="refit"> each drawn trip's two errors, by refitting both models, then the mean</label>
+      <label for="p1-fixed"><input type="radio" name="p1" id="p1-fixed" value="fixed"> nothing: the mean difference stays the same on every resample</label>
+    </div>
+    <div class="row"><button id="lock" class="primary" disabled>Lock in and show</button></div>
+  </fieldset>
+  <div id="both" class="card" hidden>
+    <p id="both-vals"></p>
+    <p id="both-why"></p>
+  </div>
+
+  <section id="many" hidden>
+    <h2>Many resamples</h2>
+    <fieldset>
+      <legend>Two ways to resample. Keep each trip's two errors together and take the mean difference, or resample model A's errors and model B's errors separately and subtract their means. Which gives the narrower 95% interval?</legend>
+      <div class="opts">
+        <label for="p2-paired"><input type="radio" name="p2" id="p2-paired" value="paired"> keeping each trip's errors together</label>
+        <label for="p2-separate"><input type="radio" name="p2" id="p2-separate" value="separate"> resampling each model separately</label>
+        <label for="p2-same"><input type="radio" name="p2" id="p2-same" value="same"> about the same width</label>
+      </div>
+    </fieldset>
+    <label for="p2-why"><b>Why?</b> Write your reasoning before you run the resamples.</label>
+    <textarea id="p2-why"></textarea>
+    <div class="row"><button id="run" class="primary" disabled>Run 400 resamples each way</button></div>
+    <div id="dist" hidden>
+      <div class="tw"><table><caption>400 resamples each way</caption>
+        <thead><tr><th scope="col">Resampling</th><th scope="col">Mean of the 400 differences</th><th scope="col">Standard deviation</th><th scope="col">95% percentile interval</th></tr></thead>
+        <tbody id="dist-body"></tbody></table></div>
+      <svg id="hist" viewBox="0 0 520 200" role="img" aria-label="Histograms of the resampled mean differences, both ways" aria-describedby="hist-desc"></svg>
+      <p id="hist-desc" class="note"></p>
+      <p id="dist-out" tabindex="-1"></p>
+    </div>
+  </section>
+
+  <section id="transfer" hidden>
+    <h2>A model whose errors fall elsewhere</h2>
+    <p>The agency now compares model A with model C on the same twelve trips. Model C uses different inputs. Its errors
+      have the same mean as model B's, but they fall on different trips: the trips that are hard for model A are not the
+      ones that are hard for model C.</p>
+    <div class="tw"><table><caption>Model C's held-out squared errors, in min²</caption><thead><tr><th scope="col">Trip</th><th scope="col">Model A</th><th scope="col">Model C</th><th scope="col">Difference</th></tr></thead><tbody id="t-body"></tbody></table></div>
+    <fieldset>
+      <legend>Predict: compared with resampling each model separately, how wide is the paired interval for A minus C?</legend>
+      <div class="opts">
+        <label for="t-more"><input type="radio" name="t" id="t-more" value="much"> still much narrower</label>
+        <label for="t-less"><input type="radio" name="t" id="t-less" value="same"> about the same width</label>
+        <label for="t-nochange"><input type="radio" name="t" id="t-nochange" value="wider"> much wider</label>
+      </div>
+    </fieldset>
+    <label for="t-why"><b>Why?</b> Write your reasoning before you check.</label>
+    <textarea id="t-why"></textarea>
+    <div class="row"><button id="t-go" class="primary" disabled>Check</button></div>
+    <div id="t-out" class="card" tabindex="-1" hidden></div>
+  </section>
+
+  <p id="status" role="status" aria-live="polite" class="sr"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
+  const f2 = v => v.toFixed(2), f1 = v => v.toFixed(1);
+  const say = s => { $('#status').textContent = s; };
+  const esc = s => s.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+
+  /* ---------- the model ---------- */
+  const A = [0.9, 4.2, 1.6, 7.5, 0.4, 2.8, 5.1, 1.2, 3.3, 6.0, 0.7, 2.2];
+  const B = [1.3, 3.1, 2.2, 5.6, 0.2, 2.9, 3.6, 1.5, 2.0, 4.4, 1.1, 1.6];
+  const C = [4.4, 2.9, 3.1, 3.6, 1.5, 5.6, 2.0, 1.3, 2.2, 0.2, 1.6, 1.1];   /* B's values, on different trips */
+  const n = A.length, NB = 400;
+  function mulberry(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const mean = v => v.reduce((s, x) => s + x, 0) / v.length;
+  const sd = v => { const m = mean(v); return Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / (v.length - 1)); };
+  const corr = (x, y) => { const mx = mean(x), my = mean(y); let a = 0, b = 0, c = 0;
+    for (let i = 0; i < x.length; i++) { a += (x[i] - mx) * (y[i] - my); b += (x[i] - mx) ** 2; c += (y[i] - my) ** 2; } return a / Math.sqrt(b * c); };
+  const quant = (v, q) => { const s = [...v].sort((a, b) => a - b), h = (s.length - 1) * q, k = Math.floor(h); return s[k] + (h - k) * ((s[k + 1] ?? s[k]) - s[k]); };
+  const draw12 = rnd => Array.from({length: n}, () => Math.floor(rnd() * n));
+  const diffs = (X, Y) => X.map((x, i) => x - Y[i]);
+  function boot(X, Y, seed) {
+    const rnd = mulberry(seed), D = diffs(X, Y), paired = [], separate = [];
+    for (let b = 0; b < NB; b++) {
+      const i = draw12(rnd); paired.push(mean(i.map(k => D[k])));
+      const j = draw12(rnd), k2 = draw12(rnd); separate.push(mean(j.map(k => X[k])) - mean(k2.map(k => Y[k])));
+    }
+    const sum = v => ({m: mean(v), s: sd(v), lo: quant(v, 0.025), hi: quant(v, 0.975), v});
+    return {paired: sum(paired), separate: sum(separate), r: corr(X, Y), d: mean(D)};
+  }
+  const RUN = {B: boot(A, B, 5), C: boot(A, C, 9)};
+  const width = o => o.hi - o.lo;
+
+  /* ---------- self-check ---------- */
+  const checks = [];
+  { const rnd = mulberry(77), D = diffs(A, B);
+    for (let t = 0; t < 50; t++) { const i = draw12(rnd), md = mean(i.map(k => D[k]));
+      checks.push(Math.abs(md - (mean(i.map(k => A[k])) - mean(i.map(k => B[k])))) < 1e-12); } }
+  checks.push(Math.abs(mean(B) - mean(C)) < 1e-12);
+  checks.push(RUN.B.r > 0.9 && Math.abs(RUN.C.r) < 0.1);
+  checks.push(width(RUN.B.separate) > 3 * width(RUN.B.paired));
+  checks.push(width(RUN.C.separate) / width(RUN.C.paired) < 1.3 && width(RUN.C.paired) / width(RUN.C.separate) < 1.3);
+  checks.push(RUN.B.d > 0 && RUN.B.paired.lo > 0 && RUN.B.separate.lo < 0);
+  document.body.dataset.checks = checks.every(Boolean) ? 'ok' : 'fail:' + checks.map(Number).join('');
+
+  /* ---------- the sample ---------- */
+  const D = diffs(A, B);
+  let counts = null;
+  function table() {
+    $('#data-body').innerHTML = A.map((a, i) => `<tr class="${counts && !counts[i] ? 'drawn-0' : ''}"><th scope="row">${i + 1}</th><td>${f1(a)}</td><td>${f1(B[i])}</td><td>${f1(D[i])}</td>` +
+      (counts ? `<td>${counts[i]}</td>` : '') + '</tr>').join('');
+    $('#count-h').hidden = !counts;
+  }
+  table();
+  $('#full').innerHTML = `Mean difference over the twelve trips: <b class="num">${f2(RUN.B.d)}</b> min².`;
+
+  /* ---------- one resample ---------- */
+  const rnd = mulberry(2026); let draws = 0, revealed = false, cur = null;
+  $('#draw').addEventListener('click', () => {
+    const idx = draw12(rnd); draws++; counts = A.map(() => 0); idx.forEach(i => counts[i]++);
+    cur = {idx, md: mean(idx.map(k => D[k]))};
+    $('#draw-n').textContent = `Resample ${draws}`;
+    const missing = counts.map((c, i) => c ? null : i + 1).filter(Boolean);
+    $('#rows').innerHTML = `Trips drawn: <b class="num">${[...idx].sort((a, b) => a - b).map(i => i + 1).join(', ')}</b>. Not drawn: ${missing.join(', ') || 'none'}. The table shows how often each trip was drawn.`;
+    table(); $('#p1').hidden = false;
+    if (revealed) show();
+    say(`Resample ${draws} drawn.` + (revealed ? ` Mean difference ${f2(cur.md)}.` : ''));
+  });
+  document.querySelectorAll('input[name=p1]').forEach(x => x.addEventListener('change', () => { $('#lock').disabled = false; }));
+  const P1 = {mean: 'only the mean of the drawn trips\u2019 differences', refit: 'each drawn trip\u2019s two errors, by refitting, then the mean', fixed: 'nothing'};
+  $('#lock').addEventListener('click', () => {
+    document.querySelectorAll('input[name=p1]').forEach(x => { x.disabled = true; });
+    $('#lock').disabled = true; $('#lock').textContent = 'Prediction locked';
+    revealed = true; $('#both').hidden = false; $('#many').hidden = false; show();
+    $('#draw').focus();
+    say(`Mean difference on this resample ${f2(cur.md)}. Draw more resamples to compare.`);
+  });
+  function show() {
+    const p = document.querySelector('input[name=p1]:checked').value;
+    $('#both-vals').innerHTML = `Mean difference on this resample: the average of the twelve drawn differences, counting repeats, <b class="num">${f2(cur.md)}</b> min², against <b class="num">${f2(RUN.B.d)}</b> for the original trips.`;
+    $('#both-why').textContent = `You predicted: ${P1[p]}. Each trip's two errors were computed once, from models fitted on fixed folds, and they stay as they are. ` +
+      'A resample changes which trips are in the sample, so only the mean of their differences is computed again, and it moves from resample to resample. ' +
+      'That spread is what the interval measures: how much the mean difference would vary had other trips been sampled, with these models.';
+  }
+
+  /* ---------- many resamples ---------- */
+  const ready2 = () => { $('#run').disabled = !(document.querySelector('input[name=p2]:checked') && $('#p2-why').value.trim().length >= 8); };
+  document.querySelectorAll('input[name=p2]').forEach(x => x.addEventListener('change', ready2)); $('#p2-why').addEventListener('input', ready2);
+  function hist(svg, series, desc) {
+    svg.replaceChildren(); const all = series.flatMap(s => s[1].v), lo = Math.floor(Math.min(...all) * 2) / 2, hi = Math.ceil(Math.max(...all) * 2) / 2, nb = 30, w = (hi - lo) / nb, H = 70;
+    const mk = (nm, a, t) => { const e = document.createElementNS(NS, nm); for (const k in a) e.setAttribute(k, a[k]); if (t !== undefined) e.textContent = t; svg.appendChild(e); return e; };
+    const X = x => 20 + (x - lo) / w * 16;
+    series.forEach(([label, o, style], s) => {
+      const top = 12 + s * 95, cnt = Array(nb).fill(0); o.v.forEach(x => cnt[Math.min(nb - 1, Math.max(0, Math.floor((x - lo) / w)))]++);
+      const mx = Math.max(...cnt);
+      mk('text', {x: 4, y: top + 10, 'font-size': 12, fill: '#182632'}, label);
+      cnt.forEach((c, i) => mk('rect', Object.assign({x: 20 + i * 16, y: top + 16 + H - H * c / mx, width: 14, height: H * c / mx}, style)));
+      mk('line', {x1: 20, y1: top + 16 + H, x2: 500, y2: top + 16 + H, stroke: '#3d4f5c'});
+      mk('line', {x1: X(0), y1: top + 14, x2: X(0), y2: top + 16 + H, stroke: '#3d4f5c', 'stroke-dasharray': '3 3'});
+      for (let t = Math.ceil(lo); t <= hi; t++) mk('text', {x: X(t), y: top + 16 + H + 12, 'font-size': 10, 'text-anchor': 'middle', fill: '#3d4f5c'}, t);
+    });
+    $(desc).textContent = 'Dashed line: zero. ' + series.map(([label, o]) => `${label}: from ${f2(Math.min(...o.v))} to ${f2(Math.max(...o.v))}, 95% interval ${f2(o.lo)} to ${f2(o.hi)}`).join('. ') + '.';
+  }
+  const rowOf = (label, o) => `<tr><th scope="row">${label}</th><td>${f2(o.m)}</td><td>${f2(o.s)}</td><td>[${f2(o.lo)}, ${f2(o.hi)}]</td></tr>`;
+  $('#run').addEventListener('click', () => {
+    document.querySelectorAll('input[name=p2]').forEach(x => { x.disabled = true; }); $('#p2-why').disabled = true; $('#run').disabled = true;
+    const R = RUN.B;
+    $('#dist-body').innerHTML = rowOf('Each trip\u2019s errors together', R.paired) + rowOf('Each model separately', R.separate);
+    hist($('#hist'), [['Each trip\u2019s errors together', R.paired, {fill: 'var(--a)'}], ['Each model separately', R.separate, {fill: '#fff', stroke: 'var(--b)', 'stroke-width': 2}]], '#hist-desc');
+    const p = document.querySelector('input[name=p2]:checked').value;
+    $('#dist-out').innerHTML = `You chose: ${({paired: 'keeping each trip\u2019s errors together', separate: 'resampling each model separately', same: 'about the same width'})[p]}. ` +
+      `Kept together, the interval is about ${f2(width(R.paired))} min² wide; resampled separately, about ${f2(width(R.separate))}. ` +
+      `The two models find the same trips hard: trip 4 has errors of ${f1(A[3])} and ${f1(B[3])}, while trip 5, an easy one, has ${f1(A[4])} and ${f1(B[4])}. ` +
+      `A trip's difference cancels that shared difficulty, so the differences vary little from trip to trip. Resampling each model separately breaks the pairs: ` +
+      `a resample can draw the hard trips for model A and the easy ones for model B, and the trip-to-trip variation of both models comes back into the interval.`;
+    $('#dist').hidden = false; $('#transfer').hidden = false;
+    $('#t-body').innerHTML = A.map((a, i) => `<tr><th scope="row">${i + 1}</th><td>${f1(a)}</td><td>${f1(C[i])}</td><td>${f1(a - C[i])}</td></tr>`).join('');
+    $('#dist-out').focus();
+    say(`Together: interval ${f2(R.paired.lo)} to ${f2(R.paired.hi)}. Separately: ${f2(R.separate.lo)} to ${f2(R.separate.hi)}.`);
+  });
+
+  /* ---------- changed example ---------- */
+  const tReady = () => { $('#t-go').disabled = !(document.querySelector('input[name=t]:checked') && $('#t-why').value.trim().length >= 8); };
+  document.querySelectorAll('input[name=t]').forEach(x => x.addEventListener('change', tReady)); $('#t-why').addEventListener('input', tReady);
+  $('#t-go').addEventListener('click', () => {
+    document.querySelectorAll('input[name=t]').forEach(x => { x.disabled = true; }); $('#t-why').disabled = true; $('#t-go').disabled = true;
+    const ch = document.querySelector('input[name=t]:checked');
+    const row = (lab, R) => `<tr><th scope="row">${lab}</th><td>${f2(Math.abs(R.r) < 0.005 ? 0 : R.r)}</td><td>[${f2(R.paired.lo)}, ${f2(R.paired.hi)}]</td><td>[${f2(R.separate.lo)}, ${f2(R.separate.hi)}]</td></tr>`;
+    $('#t-out').innerHTML = `<p>Your answer: ${ch.parentElement.textContent.trim()}. Your reasoning: ${esc($('#t-why').value.trim())}</p>` +
+      `<div class="tw"><table><caption>400 resamples each way, both comparisons</caption><thead><tr><th scope="col">Comparison</th><th scope="col">Correlation of the two models\u2019 errors across trips</th><th scope="col">Errors together: 95% interval</th><th scope="col">Each model separately: 95% interval</th></tr></thead><tbody>${row('A minus B', RUN.B)}${row('A minus C', RUN.C)}</tbody></table></div>` +
+      `<p>Pairing helps by as much as the two models' errors move together from trip to trip. Model C's errors do not follow model A's, so a trip's difference cancels almost nothing, and the paired interval is about as wide as the separate one. ` +
+      `The resampling is the same in both comparisons; what changed is how much difficulty the two models share.</p>`;
+    $('#t-out').hidden = false; $('#t-out').focus();
+    say('Both comparisons shown.');
+  });
+})();
+</script>
+</body>
+</html>
